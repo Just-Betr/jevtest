@@ -554,7 +554,7 @@ def test_tests_are_split_across_devices_and_run_at_once(tmp_path, monkeypatch, f
     ran, threads = {}, set()
 
     def make_device(platform, device, app, progress):
-        threads.add(threading.get_ident())
+        threads.add(threading.current_thread())  # not its ident: a finished thread's is used again
         ran[device] = FakeDevice()
         return ran[device]
 
