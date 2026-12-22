@@ -49,6 +49,7 @@ error: t.yaml has 2 problems:
 | `android · emulator-5554: another jevtest run (pid 1234) is testing it: wait for it to finish, or use another device` | Two runs can't share a device: the second would restart the app under the first. |
 | `putting back what a run that was stopped left changed: dark mode, network` | Not an error: a run killed outright left those changed, and this one puts them back first. |
 | `stopping the iOS agent a stopped run left running (pid 62281)` | Not an error: a run killed outright couldn't stop its agent on the simulator or iPhone, and this one stops it first, as it does an Android agent a run left. |
+| `couldn't put back dark mode (…): the next run on this device tries again` | The device couldn't be reached as the run ended, such as a phone unplugged. Plug it in and run again, or set it back yourself. |
 | `can't put back rotation (another jevtest version changed it): set it by hand` | A run of another jevtest version was killed with that changed, and wrote down how to put it back in a way this version doesn't read. Set it back on the device yourself. |
 | `Several devices are called 'iPhone 17 Pro' (X, Y): name one by its UDID` | Use the UDID. |
 | `Lost the Android agent during /tree …` / `Lost the iOS agent during /state …; the next test starts it again`, then `the iOS agent had stopped: starting it again` | Something stopped jevtest's agent (another UI automation tool, Xcode, a simulator hiccup): that test fails and the next one starts the agent again. On an iPhone, check it's unlocked and plugged in. |

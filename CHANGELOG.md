@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A connection to Jev that dropped mid-request crashed the run: it's asked again, like any other network error.
+- A phone unplugged during a run kept what a step had changed (dark mode, network, rotation), and jevtest forgot it:
+  what can't be put back is now said, and the next run on that device puts it back.
 
 ## 0.10.0
 

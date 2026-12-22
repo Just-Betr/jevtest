@@ -136,15 +136,18 @@ class Undo:
         """What steps changed, and how to put each back, in the order they first changed it."""
         return dict(self._entries)
 
-    def forget_all(self) -> None:
-        """Everything is put back: forget it, on disk too.
+    def keep_only(self, left: Mapping[str, object]) -> None:
+        """The rest is put back: forget it, on disk too. What's `left` stays for the next try, or the next run.
 
         Raises:
-            DeviceError: The file can't be removed, so the next run would put it all back again.
+            DeviceError: The file can't be changed, so the next run would put it all back again.
         """
-        self._entries.clear()
+        self._entries = dict(left)
         try:
-            self.path.unlink(missing_ok=True)
+            if left:
+                self.path.write_text(json.dumps(self._entries))
+            else:
+                self.path.unlink(missing_ok=True)
         except OSError as e:
             raise unwritable(e, "forget what was put back") from None
 
@@ -310,15 +313,17 @@ class BaseDevice(ABC):
             self._put_back_all(left)
 
     def _put_back_all(self, entries: Mapping[str, object]) -> None:
-        """Put back every entry, saying which couldn't be: one that fails doesn't stop the rest."""
+        """Put back every entry, saying which couldn't be: one that fails doesn't stop the rest, and is kept."""
+        failed: dict[str, object] = {}
         for what, entry in entries.items():
             try:
                 if not self._put_back(entry):
                     self._progress(f"can't put back {what} (another jevtest version changed it): set it by hand")
             except DeviceError as e:
                 why = str(e).splitlines()[0]  # not an agent log tail an error may end with
-                self._progress(f"couldn't put back {what} ({why}): set it by hand")
-        self._undo.forget_all()
+                self._progress(f"couldn't put back {what} ({why}): the next run on this device tries again")
+                failed[what] = entry
+        self._undo.keep_only(failed)
 
     @abstractmethod
     def prepare_for_test(self) -> None:

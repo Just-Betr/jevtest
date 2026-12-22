@@ -509,10 +509,10 @@ def test_device_commands(drv, adb, agent):
     n = len(adb.shell())
     drv.close()  # everything the steps changed goes back to how it was
     assert adb.shell()[n:][-4:] == [
-        "settings put system user_rotation 0; settings put system accelerometer_rotation 1; wm user-rotation free",
-        "cmd uimode night auto",
-        "svc wifi enable; svc data disable",
-        "settings put secure autofill_service com.google.android.gms/.autofill.service.AutofillService",
+        "settings put system user_rotation 0; settings put system accelerometer_rotation 1; wm user-rotation free; true",
+        "cmd uimode night auto; true",
+        "svc wifi enable; svc data disable; true",
+        "settings put secure autofill_service com.google.android.gms/.autofill.service.AutofillService; true",
     ]
 
 
@@ -521,7 +521,7 @@ def test_autofill_off_on_a_device_with_none_puts_back_none(drv, adb):
     drv.autofill_off()
     n = len(adb.shell())
     drv.close()
-    assert "settings delete secure autofill_service" in adb.shell()[n:]
+    assert "settings delete secure autofill_service; true" in adb.shell()[n:]
 
 
 def test_unreadable_dark_mode_is_an_error_not_a_guess(drv, adb):
@@ -539,7 +539,7 @@ def test_rotation_restores_the_users_auto_rotate(drv, adb, agent):
     drv.close()
     assert (
         adb.shell()[-1]
-        == "settings delete system user_rotation; settings put system accelerometer_rotation 1; wm user-rotation free"
+        == "settings delete system user_rotation; settings put system accelerometer_rotation 1; wm user-rotation free; true"
     )
 
 
@@ -746,9 +746,25 @@ def test_what_a_killed_run_left_changed_is_put_back_first(adb, agent):
     d = AndroidDevice("emulator-5554", told.append)
     shell = adb.shell()
     # after the old agent stops (which resets the rotation state), before the new one starts
-    assert shell.index(f"am force-stop {AGENT_ID}") < shell.index("cmd uimode night no")
+    assert shell.index(f"am force-stop {AGENT_ID}") < shell.index("cmd uimode night no; true")
     assert told[-1] == "putting back what a run that was stopped left changed: dark mode"
     assert d._undo.left_by_a_stopped_run() == {}  # put back, and forgotten
+
+
+def test_a_setting_an_unplugged_phone_keeps_is_put_back_by_the_next_run(adb, agent):
+    adb.rules["cmd uimode night"] = "Night mode: no"
+    told: list[str] = []
+    d = AndroidDevice("emulator-5554", told.append)
+    d.dark_mode(on=True)
+    adb.rules = {"cmd uimode night no": ToolFailed(["adb"], 1, "adb: device not found"), **adb.rules}
+    d.close()
+    assert told[-1].startswith("couldn't put back dark mode (") and told[-1].endswith(
+        "the next run on this device tries again"
+    )
+    del adb.rules["cmd uimode night no"]
+    AndroidDevice("emulator-5554", told.append)
+    assert told[-1] == "putting back what a run that was stopped left changed: dark mode"
+    assert Undo("emulator-5554").left_by_a_stopped_run() == {}
 
 
 def test_an_entry_another_version_wrote_is_named_not_run(adb, agent):
@@ -757,7 +773,7 @@ def test_an_entry_another_version_wrote_is_named_not_run(adb, agent):
     undo.remember("dark mode", lambda: "cmd uimode night no")
     told: list[str] = []
     AndroidDevice("emulator-5554", told.append)
-    assert "cmd uimode night no" in adb.shell()
+    assert "cmd uimode night no; true" in adb.shell()
     assert told[-1] == "can't put back network (another jevtest version changed it): set it by hand"
 
 

@@ -421,7 +421,7 @@ def test_a_put_back_that_fails_is_said_and_the_rest_still_go_back(env):
     assert any(c.endswith("simctl location A clear") for c in env[0].cmds)  # still put back
     assert (
         told[-1]
-        == "couldn't put back dark mode (Lost the iOS agent during /appearance (gone); the next test starts it again.): set it by hand"
+        == "couldn't put back dark mode (Lost the iOS agent during /appearance (gone); the next test starts it again.): the next run on this device tries again"
     )
 
 

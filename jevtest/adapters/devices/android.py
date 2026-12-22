@@ -215,12 +215,12 @@ class AndroidDevice(BaseDevice):
     def _put_back(self, entry: object) -> bool:
         """Run the entry's shell command (rotation, dark mode, network, autofill).
 
-        Its exit code isn't checked: the rotation's ends with `wm user-rotation`, which older Android lacks (measured),
-        and the settings before it still go back. Not reaching the device at all raises.
+        `; true`: the rotation's ends with `wm user-rotation`, which older Android lacks, and the settings before it
+        still go back. So the only failure left is adb's own: the device can't be reached.
         """
         if not isinstance(entry, str):
             return False
-        self.sh(entry, check=False)
+        self.sh(f"{entry}; true")
         return True
 
     # --- plumbing ------------------------------------------------------------

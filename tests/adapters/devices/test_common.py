@@ -180,7 +180,9 @@ def test_undo_is_kept_on_disk_until_everything_is_put_back():
     assert undo.entries() == {"dark mode": "cmd uimode night no", "network": "svc wifi enable"}
     # a run killed now leaves both for the next run on the device
     assert common.Undo("dev-1").left_by_a_stopped_run() == undo.entries()
-    undo.forget_all()
+    undo.keep_only({"network": "svc wifi enable"})  # the one that couldn't be put back
+    assert common.Undo("dev-1").left_by_a_stopped_run() == undo.entries() == {"network": "svc wifi enable"}
+    undo.keep_only({})
     assert undo.entries() == {} and common.Undo("dev-1").left_by_a_stopped_run() == {}
     undo.path.write_text("not json")
     assert undo.left_by_a_stopped_run() == {}
@@ -229,4 +231,4 @@ def test_forgetting_what_was_put_back_says_when_it_cant(monkeypatch):
 
     monkeypatch.setattr(type(undo.path), "unlink", locked)
     with pytest.raises(DeviceError, match=r"^can't forget what was put back in .* \(Operation not permitted\)"):
-        undo.forget_all()
+        undo.keep_only({})
