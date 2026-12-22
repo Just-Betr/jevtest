@@ -7,6 +7,7 @@ Finding the SDK and the device, and building the agent, are in `android_tools`; 
 from __future__ import annotations
 
 import contextlib
+import http.client
 import re
 import shlex
 import subprocess
@@ -187,7 +188,7 @@ class AndroidDevice(BaseDevice):
         url = f"http://127.0.0.1:{self.port}{path}"
         try:
             answer = http_get(url, timeout=AGENT_CALL_TIMEOUT)
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:
             raise DeviceError(
                 f"Lost the Android agent during {path} ({e}): something stopped it, such as another tool using UI "
                 "Automation (only one can at a time); the next test starts it again"

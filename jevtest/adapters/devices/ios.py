@@ -12,6 +12,7 @@ The agent is the same on both. What differs is how jevtest gets to it:
 from __future__ import annotations
 
 import contextlib
+import http.client
 import os
 import secrets
 import signal
@@ -265,7 +266,7 @@ class IOSDevice(BaseDevice):
         body.setdefault("bundle_id", self.app_id)
         try:
             data = http_post(self._url(path), body, timeout=AGENT_CALL_TIMEOUT, token=self.token)
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:
             if not self.physical:
                 raise DeviceError(
                     f"Lost the iOS agent during {path} ({e}); the next test starts it again.\nAgent log tail:\n"
@@ -274,7 +275,7 @@ class IOSDevice(BaseDevice):
             try:  # the phone's tunnel address changes when it relocks: look it up again, once
                 self.host = self._tunnel_host()
                 data = http_post(self._url(path), body, timeout=AGENT_CALL_TIMEOUT, token=self.token)
-            except (OSError, DeviceError) as again:
+            except (OSError, http.client.HTTPException, DeviceError) as again:
                 raise DeviceError(
                     f"Lost the agent on {self.name} during {path} ({again}). "
                     "Is it unlocked and plugged in? The next test starts the agent again.\nAgent log tail:\n"

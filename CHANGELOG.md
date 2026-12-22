@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A connection to Jev that dropped mid-request crashed the run: it's asked again, like any other network error.
+
 ## 0.10.0
 
 - `jevtest inspect APP --device NAME --out DIR` shows what's on the app's screen as steps name it, for writing

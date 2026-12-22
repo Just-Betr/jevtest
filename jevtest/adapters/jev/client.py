@@ -7,6 +7,7 @@ from jevtest's own types.
 
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -174,7 +175,7 @@ class JevClient:
                         f"is tested with {DEFAULTS.model})"
                     ) from None
                 raise ModelError(f"Jev HTTP {e.code}: {said}") from None
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:  # no answer, or one cut off
                 if not last:
                     self._retry(f"unreachable ({e})", attempt)
                     attempt += 1

@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import re
@@ -128,6 +129,17 @@ def test_retries_network_errors_then_succeeds():
     j, slept = client(urllib.error.URLError("down"), TimeoutError(), GOOD)
     j.ask("s", Q)
     assert slept == [0.5, 1.0]
+
+
+@pytest.mark.parametrize("lost", [http.client.RemoteDisconnected("closed"), http.client.IncompleteRead(b"{")])
+def test_a_connection_that_drops_is_retried_then_an_error(lost):
+    """urllib raises these as they are, not as a URLError."""
+    j, slept = client(lost, GOOD)
+    j.ask("s", Q)
+    assert slept == [0.5]
+    j, _ = client(lost, retries=0)
+    with pytest.raises(ModelError, match="^Jev unreachable after 0 retries"):
+        j.ask("s", Q)
 
 
 def test_gives_up_after_retries():
