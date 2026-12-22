@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 
 import pytest
 
@@ -135,7 +135,7 @@ def test_options_where_they_apply(raw):
         ({"tap": True}, r"'tap' needs text, got true/false \(to use True as text"),
         ({"tap": ["a"]}, "'tap' needs text, got a list$"),
         ({"tap": {"a": 1}}, "'tap' needs text, got a mapping"),
-        ({"tap": datetime.date(2026, 1, 1)}, "'tap' needs text, got date"),
+        ({"tap": dt.date(2026, 1, 1)}, "'tap' needs text, got date"),
         ({"tap": "  "}, "without leading or trailing spaces"),
         ({"tap": " OK"}, "without leading or trailing spaces"),
         ({"wait": "0.5"}, r"'wait' must be a number, got '0.5' \(remove the quotes\)"),

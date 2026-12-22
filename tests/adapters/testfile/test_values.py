@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 import math
 
 import pytest
@@ -18,7 +18,7 @@ from jevtest.domain.kinds import Direction
         ("a", "text"),
         ([], "a list"),
         ({}, "a mapping"),
-        (datetime.date(2026, 1, 1), "date"),
+        (dt.date(2026, 1, 1), "date"),
     ],
 )
 def test_kind_says_what_a_value_is(value, said):
