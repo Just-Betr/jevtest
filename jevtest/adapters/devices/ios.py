@@ -480,15 +480,14 @@ class IOSDevice(BaseDevice):
     def type_text(self, text: str, at: Point | None = None) -> None:
         """Type into the focused field, or first focus the field at `at`; into an empty field, check it took it all.
 
-        A React Native field just shown dropped keys typed as fast as XCTest types them (measured on an iPhone:
-        `shopper@example.com` became `sper@example.com`, 10 times in 10). So when the field was empty, jevtest reads
-        it back: while any character typed is missing (in order, any case: a field may format or capitalize what it
-        takes), it clears the field and types again, up to `TYPE_TRIES` times, then fails saying what the field shows.
+        A field just shown can drop keys typed as fast as XCTest types them (seen in React Native). So an empty field is
+        read back: while a typed character is missing (`took_all`), it's cleared and typed again, up to `TYPE_TRIES`
+        times.
 
         Raises:
             DeviceError: The field still lacks what was typed.
         """
-        if at:  # focus the field; keys sent before the keyboard is up are lost
+        if at:
             self.tap(*at)
             self._wait_for_keyboard()
         field = self._typing_field()
@@ -538,8 +537,8 @@ class IOSDevice(BaseDevice):
     def clear_text(self, element: Element) -> None:
         """Erase a text field: put the cursor after its text, then delete what is there until nothing is.
 
-        XCUITest drops some of many deletes typed at once (measured: 7 of 11 landed in a UIKit field, 6 of 11 on
-        another run), so the field is read again after each round, and a round that deletes nothing is an error.
+        XCUITest drops some of many deletes typed at once, so the field is read again after each round, and a round
+        that deletes nothing is an error.
 
         Raises:
             DeviceError: The field keeps text that deleting doesn't remove.
@@ -559,11 +558,7 @@ class IOSDevice(BaseDevice):
         return next((e.value for e in self.screen().elements if e.editable and e.bounds == field.bounds), "")
 
     def _wait_for_keyboard(self) -> None:
-        """`wait_until` the keyboard is up after tapping a field.
-
-        On iOS the keyboard is the sign a field takes keys: XCUITest doesn't report which text field has focus
-        (measured: every field reads unfocused while one is being typed into).
-        """
+        """`wait_until` the keyboard is up after tapping a field: keys sent before it are lost."""
         self.wait_until(lambda s: s.keyboard_visible, "The keyboard did not come up for the text field")
 
     def key(self, name: str) -> None:
@@ -621,9 +616,8 @@ class IOSDevice(BaseDevice):
     def _orientation_now(self) -> int:
         """The device's orientation, to put back: as XCUITest reports it, or as the screen shows it, if it says none.
 
-        A simulator never turned reports `unknown` (measured: raw 0 on iOS 26.5), and putting back `unknown` left it
-        turned (measured: in landscape; seen upside down). The screen then says which way it is, and a simulator starts
-        upright: portrait when it's taller than wide, else landscape as `rotate: landscape` turns it.
+        A simulator never turned reports `unknown`, and putting that back leaves it turned. The screen then says which
+        way it is: portrait when it's taller than wide, else landscape as `rotate: landscape` turns it.
         """
         raw = self._call("/rotate")["raw"]
         if isinstance(raw, int) and raw in SCREEN_ORIENTATIONS:

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from jevtest.adapters.reports.screen_notes import ScreenNotesFiles
 from jevtest.adapters.testfile.loader import platform_of
+from jevtest.application.runner import Stillness, drawn
 from jevtest.domain.failures import TestFileError
 from jevtest.domain.inspection import notes
 from jevtest.domain.ports import Clock, Device
@@ -99,19 +100,11 @@ def inspect_command(
 
 
 def _still_screen(device: Device, clock: Clock) -> Screen | None:
-    """The screen once it stopped moving, as a `screenshot:` step waits for it; None if it didn't within `SETTLE`.
-
-    Stopped moving: the screen, and how its text is drawn, the same at two reads in a row (measured: saved at once,
-    an app just launched was caught mid-animation, its numbers still loading).
-    """
+    """The screen once it stopped moving, as a `screenshot:` step waits for it; None if it didn't within `SETTLE`."""
     end = clock.now() + SETTLE.timeout
-    previous: tuple[Screen, str] | None = None
-    while True:
-        screen = device.screen()
-        drawn = (screen, device.looks([e for e in screen.elements if e.text and not e.editable]))
-        if drawn == previous:
-            return screen
+    seen = Stillness()
+    while not seen.still(drawn(device, screen := device.screen())):
         if clock.now() >= end:
             return None
-        previous = drawn
         clock.sleep(SETTLE.interval)
+    return screen

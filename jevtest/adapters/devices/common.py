@@ -372,14 +372,11 @@ class BaseDevice(ABC):
     def _thumb_to_end(direction: Direction, slider: Element, width: int) -> tuple[int, int, int, int]:
         """A drag from the middle of a horizontal slider's thumb to the screen's edge in `direction`.
 
-        The thumb moves only when the finger starts on it (an iOS slider ignores a drag beside it, and one on
-        the thumb's very edge). Its middle runs from half its width in from one end to half its width in from
-        the other. It is about as wide as the slider is tall (measured: 37 points wide on a 31-point SwiftUI
-        slider), and the finger lands on it whenever it is more than half that wide. The thumb trails the
-        finger by the distance a touch moves before it counts as a drag (measured: 9 points), so the finger goes
-        on past the slider's end, to the screen's edge. A slider that doesn't say where its thumb is (Flutter's, on
-        either platform) is pressed in its middle: every such slider measured jumps to where it's touched (Flutter's on
-        iOS reached its end in 10 of 10 drags from there, where a swipe across it from 15% fell short on some).
+        The thumb moves only when the finger starts on it. It is about as wide as the slider is tall, so its middle
+        runs from half that in from one end to half that in from the other. It trails the finger by the distance a
+        touch moves before it counts as a drag, so the finger goes on past the slider's end, to the screen's edge. A
+        slider that doesn't say where its thumb is (Flutter's) jumps to where it's touched, so it's pressed in its
+        middle.
         """
         x1, y1, x2, y2 = slider.bounds
         inset = min(y2 - y1, x2 - x1) / 2

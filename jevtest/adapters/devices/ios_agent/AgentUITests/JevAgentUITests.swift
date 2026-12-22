@@ -300,13 +300,14 @@ final class JevAgentUITests: XCTestCase {
         return roots
     }
 
-    /// The screen for the client, from one snapshot pass. The agent never waits: the client reads the
-    /// screen when a step checks what it waits for.
+    /// Whether two frames are the same, but for the last bits of a fraction of a point.
     private static func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5 && abs(a.width - b.width) < 0.5
             && abs(a.height - b.height) < 0.5
     }
 
+    /// The screen for the client, from one snapshot pass. The agent never waits: the client reads the
+    /// screen when a step checks what it waits for.
     private func tree(_ app: XCUIApplication) throws -> [String: Any] {
         guard app.state == .runningForeground else {
             return ["elements": [], "width": 0, "height": 0, "keyboard": false]

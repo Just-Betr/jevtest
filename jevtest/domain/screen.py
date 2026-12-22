@@ -178,15 +178,13 @@ class Screen:
         text): the middle of the widest strip of it clear of what's shown over it, at least `MIN_LANE` across. Only a
         touch on the element itself goes there; its middle stays where it is, for everything else.
 
-        A barrier's middle is on the dialog (measured: Flutter's `Dismiss` barrier, 1080x2424, with an alert at its
-        middle), where a tap doesn't reach it. The dialog's box isn't an element, only what it holds, so the box
-        around all of that stands for it. Only an element that fills the screen: nothing that does is drawn over a
-        dialog, while a smaller element may be, in either order in the tree.
+        A barrier's middle is on the dialog, where a tap doesn't reach it. The dialog's box isn't an element, only
+        what it holds, so the box around all of that stands for it. Only an element that fills the screen: nothing
+        that does is drawn over a dialog, while a smaller element may be, in either order in the tree.
 
         A strip may reach the bottom of the barrier, but not into the top `EDGE`: iOS reports a Flutter dialog as
-        text over the whole safe area, and only the strip below that is clear (measured on an iPhone 17 Pro, 402x874,
-        the dialog 62 to 840: a tap at 857 dismissed it, one at 31, on the status bar, which iOS doesn't report,
-        didn't). Android already leaves its system bars out of an element's bounds.
+        text over the whole safe area, so only the strip below it is clear: a tap above lands on the status bar, which
+        iOS doesn't report. Android already leaves its system bars out of an element's bounds.
         """
         x1, y1, x2, y2 = el.bounds
         if (x2 - x1) * (y2 - y1) < FILLS * self.width * self.height:
@@ -215,9 +213,7 @@ class Screen:
         """Where a drag across the page goes: across the biggest thing that scrolls, clear of the keyboard and bars.
 
         Across the screen less the keyboard and the app's top and bottom bars when nothing says it scrolls. A drag
-        that starts on a bar moves nothing (measured: a pull from a UIKit navigation bar with a search field didn't
-        refresh the list below it, and a scroll from 80% of a landscape screen started on a Compose navigation bar),
-        and neither does one that starts on the keyboard.
+        that starts on a bar, or on the keyboard, moves nothing.
         """
         top = max((b[3] for b in self.bars if b[1] < self.height / 3), default=0)
         bottom = min((b[1] for b in self.bars if b[3] > self.height * 2 / 3), default=self.height)
@@ -274,9 +270,8 @@ class Screen:
         """Whether the element's middle is clear of the screen's edges and inside the `lane` being scrolled along.
 
         Clear of the edges as `clear_of_edges`; inside the lane in the direction of the scroll. A carousel reports an
-        item peeking in at its end with its middle past the carousel's own end (measured on an iPhone: a SwiftUI chip at
-        x 354-402 in a carousel ending at 370), where a tap on it misses. Only in the direction of the scroll: a lane up
-        and down is only as wide as what it was found by.
+        item peeking in at its end with its middle past the carousel's own end, where a tap on it misses. Only in the
+        direction of the scroll: a lane up and down is only as wide as what it was found by.
         """
         x, y = el.center
         across = direction in {Direction.LEFT, Direction.RIGHT}

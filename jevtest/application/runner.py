@@ -94,8 +94,6 @@ KEYBOARD_UP = (
 )
 """Added when what a step looks for isn't on screen and the keyboard is up."""
 
-"""The first line of the element list saved beside each screenshot."""
-
 OFF_SCREEN = "; the app has it off screen: bring it on screen first, e.g. with `scroll_to:`"
 """Added when what a step looks for isn't on screen but the app reports it where the screen doesn't show it."""
 
@@ -133,6 +131,11 @@ class Stillness:
     def forget(self) -> None:
         """Start again: the next check has nothing to compare with."""
         self._previous = []
+
+
+def drawn(device: Device, screen: Screen) -> tuple[Screen, str]:
+    """The screen and how its text is drawn: equal at two checks in a row, the screen has stopped moving."""
+    return screen, device.looks([e for e in screen.elements if e.text and not e.editable])
 
 
 class TestRunner:
@@ -316,22 +319,18 @@ class TestRunner:
             self.clock.sleep(settings.interval)
 
     def _still_screen(self, settings: Settings) -> Screen:
-        """`wait_until` the screen stopped moving (`_drawn` the same at two checks in a row).
+        """`wait_until` the screen stopped moving (`drawn` the same at two checks in a row).
 
         For `do:` before Jev looks at it, `scroll_to:` after each scroll, and `screenshot:`. How the text is drawn
         shows what the tree can't: a system dialog still sliding in. Only text counts: a spinner or a field's
         blinking cursor never stops moving, but the screen they're on has.
         """
-        drawn = Stillness()
+        seen = Stillness()
 
         def still(screen: Screen) -> Screen | None:
-            return screen if drawn.still(self._drawn(screen)) else None
+            return screen if seen.still(drawn(self.device, screen)) else None
 
         return self._wait_until(still, settings, "the screen stopped moving", lambda _: "")
-
-    def _drawn(self, screen: Screen) -> tuple[Screen, str]:
-        """The screen and how its text is drawn: equal at two checks in a row, the screen has stopped moving."""
-        return screen, self.device.looks([e for e in screen.elements if e.text and not e.editable])
 
     # --- helpers -----------------------------------------------------------------------------------------------
     def _since(self, started: float) -> float:
@@ -433,8 +432,7 @@ class TestRunner:
         """Whether `element` is where it was, and looks as it did, at the previous check.
 
         How it looks matters where its bounds can't show it moving (a system dialog fading in on Android reports its
-        final bounds at once), but not for a text field: its blinking cursor never stops moving (measured: a focused
-        Flutter field on a Pixel looked one of two ways, switching about every half second), as in `_drawn`.
+        final bounds at once), but not for a text field: its blinking cursor never stops moving, as in `drawn`.
         """
         looks = "" if element.editable else self.device.looks((element,))
         return place.still((element.kind, element.text, element.bounds, looks))
@@ -477,12 +475,12 @@ class TestRunner:
         wanted = self._value(check.text)
         if isinstance(check, Expect):
             answers: dict[Screen, float] = {}  # one question per screen, however often it's checked
-            drawn = Stillness()
+            place = Stillness()
 
             def judged(screen: Screen) -> str | None:
                 # only a screen that stopped moving (the same at two checks in a row) is judged: its answer is
                 # recorded for that exact screen, and a replay sees it again; a frame mid-animation it never would
-                if not drawn.still(self._drawn(screen)):
+                if not place.still(drawn(self.device, screen)):
                     return None
                 if screen not in answers:
                     answers[screen] = self.brain.check(wanted, screen)
@@ -675,13 +673,12 @@ class TestRunner:
         """Scroll until an element says exactly the text where a tap reaches it, or it can't scroll further.
 
         Where a tap reaches it: clear of the screen's edges, and inside `lane`, else the page (`Screen.in_lane`): a
-        scroller reports an element at its end with its middle past it, under what comes after, such as a tab bar
-        (measured with Compose, in large text: a slider at y 754-801 in a list ending at 765). It can't: the content
-        stopped moving, or `max_scrolls` scrolls. Clear of the edges (`Screen.clear_of_edges`), as a person scrolls: an
-        element just peeking in at the bottom sits on the phone's home-gesture strip, where a tap goes home. When it
-        can't scroll further, an element on screen at an edge is where it is. After each scroll it waits until the
-        screen stopped moving (a scroll glides on for a moment). It drags along `lane`, found before the first scroll
-        moved what it was found by, else across the page.
+        scroller reports an element at its end with its middle past it, under what comes after, such as a tab bar. It
+        can't: the content stopped moving, or `max_scrolls` scrolls. Clear of the edges (`Screen.clear_of_edges`), as
+        a person scrolls: an element just peeking in at the bottom sits on the phone's home-gesture strip, where a tap
+        goes home. When it can't scroll further, an element on screen at an edge is where it is. After each scroll it
+        waits until the screen stopped moving (a scroll glides on for a moment). It drags along `lane`, found before
+        the first scroll moved what it was found by, else across the page.
         """
         wanted = self._value(text)
         screen = self._still_screen(settings)  # a page still sliding in isn't what there is to scroll
@@ -737,14 +734,11 @@ class TestRunner:
     def _scroll_on(self, scroll: SavedStep, after: SavedStep | None, settings: Settings) -> None:
         """After a saved scroll, scroll on until the next saved step's element is on screen, then back if need be.
 
-        On the same way first; at the end of the content without it, back the other way. A scroll's length isn't the
-        app's: it changes with the screen and with jevtest (measured: two saved scrolls that reached Item 30 stopped at
-        Item 29 after jevtest's drags got shorter), and a web page's content can report late, so a scroll goes by it
-        (measured: a saved scroll on a web page ended at its end, past the button the next step taps, 1 run in 2). The
-        element counts as there once it's clear of the screen's edges, and no further: a replay keeps as close as it
-        can to the screens it was recorded on, as an `expect:` answer is recorded for its screen (measured: requiring
-        it inside the page, as `scroll_to:` does, scrolled a saved goal further and met an `expect:` screen not
-        recorded). Each way stops at the end of the content, or after `max_scrolls` scrolls.
+        On the same way first; at the end of the content without it, back the other way: a scroll can end short of where
+        it did when it was saved, or past it. The element counts as there once it's clear of the screen's edges, and no
+        further (`scroll_to:` goes on until it's inside the page): an `expect:` answer is recorded for its exact screen,
+        so a replay keeps close to the screens it was recorded on. Each way stops at the end of the content, or after
+        `max_scrolls` scrolls.
         """
         target = after.target if after is not None else None
         if target is None or not scroll.action.startswith("scroll_"):

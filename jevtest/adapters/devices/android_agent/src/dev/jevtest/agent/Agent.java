@@ -185,10 +185,6 @@ public class Agent extends Instrumentation {
     }
 
     /**
-     * Insert text at the cursor of the field with input focus, as typing would: the field's text becomes what's
-     * before the cursor (or selection), the text, and what's after, and the cursor goes after the text.
-     */
-    /**
      * A finger drag: down, `steps` moves `stepMs` apart to (x2, y2), still there for `holdMs`, then up; each event
      * stamped as it's sent. From adb, each move is a process of its own, and the times between them vary by tens of
      * milliseconds: a web page scrolled a different distance for the same drag (measured: 320 to 370 px).
@@ -218,6 +214,10 @@ public class Agent extends Instrumentation {
         }
     }
 
+    /**
+     * Insert text at the cursor of the field with input focus, as typing would: the field's text becomes what's
+     * before the cursor (or selection), the text, and what's after, and the cursor goes after the text.
+     */
     private static String insert(UiAutomation ui, String typed, Set<String> fields) {
         AccessibilityNodeInfo root = ui.getRootInActiveWindow();
         AccessibilityNodeInfo field = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);

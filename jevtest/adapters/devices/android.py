@@ -459,10 +459,8 @@ class AndroidDevice(BaseDevice):
     def _scroll_drag(self, x1: int, y1: int, x2: int, y2: int) -> None:
         """Press, move in steps, hold still, lift: the content stops where the finger stops, and nothing flings.
 
-        The agent sends the whole drag, each move `DRAG_STEP_MS` after the one before: sent with `input motionevent`,
-        one process each, the moves came tens of milliseconds apart, never the same, and a web page scrolled a
-        different distance each time for the same drag (measured on Android 17: 320 to 370 px; from the agent, 370
-        in 8 of 8).
+        The agent sends the whole drag, evenly timed: with a process per move, a web page scrolled a different distance
+        each time.
         """
         path = f"/drag?x1={x1}&y1={y1}&x2={x2}&y2={y2}&steps={DRAG_STEPS}&step_ms={DRAG_STEP_MS}&hold_ms={DRAG_HOLD_MS}"
         if self._agent(path) != "dragged":
@@ -471,12 +469,10 @@ class AndroidDevice(BaseDevice):
     def type_text(self, text: str, at: Point | None = None) -> None:
         """Type into the focused field, or first focus the field at `at`: exactly the text given.
 
-        The agent puts each line in at the cursor. Typed key by key through the keyboard, text changes where the field
-        asks the keyboard to capitalize or correct it (measured: in React Native's default field, `zebra` became
-        `Zebra`, and `hello wrold` became `hello world` on Enter). A password field is typed key by key, as a keyboard
-        neither capitalizes nor corrects a password, and text put in at once can be lost there (measured: with Google's
-        autofill service on, a Compose password field on Android 13 stayed empty). `input text` types only the keys of
-        a US keyboard, so a password with other letters is put in by the agent, which works only while it's empty.
+        The agent puts each line in at the cursor, since a keyboard may capitalize or correct what's typed key by key.
+        A password is typed key by key: a keyboard leaves it alone, and one put in at once can be lost while an autofill
+        service is on. `input text` types only a US keyboard's keys, so a password with other letters is put in by the
+        agent, which works only while the field is empty.
         """
         field = self._focus_field(at) if at else focused_field(self._agent("/tree"))
         password = field is not None and field.password
