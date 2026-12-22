@@ -299,9 +299,9 @@ class AndroidDevice(BaseDevice):
         try:
             run(cmd, timeout=timeout)
         except ToolFailed as e:
-            if says.OUT_OF_ROOM in e.output:
+            if any(said in e.output for said in says.OUT_OF_ROOM):
                 raise DeviceError(
-                    f"{self.serial} has no room to install the app ({says.OUT_OF_ROOM}): free some space on it, by "
+                    f"{self.serial} has no room to install the app: free some space on it, by "
                     "uninstalling apps you don't need, or wiping an emulator's data, and run again"
                 ) from None
             if says.OTHER_KEY in e.output:

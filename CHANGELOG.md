@@ -6,6 +6,7 @@
 - A phone unplugged during a run kept what a step had changed (dark mode, network, rotation), and jevtest forgot it:
   what can't be put back is now said, and the next run on that device puts it back.
 - With several devices, a failed app install or device tool showed a Python `TypeError` instead of what went wrong.
+- A full Android device that says `not enough space` gets the message on freeing room, not a Java stack trace.
 
 ## 0.10.0
 

@@ -373,10 +373,16 @@ def test_non_us_letters_into_a_password_field_with_text_say_why(drv, agent):
         drv.type_text("Zoë")
 
 
-def test_a_device_with_no_room_says_to_free_some(drv, adb):
-    full = "adb: failed to install x.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation"
+@pytest.mark.parametrize(
+    "full",
+    [
+        "adb: failed to install x.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation",
+        "ParcelableException: java.io.IOException: Requested internal only, but not enough space",
+    ],
+)
+def test_a_device_with_no_room_says_to_free_some(drv, adb, full):
     adb.rules["install -r -t"] = ToolFailed(["adb", "install"], 1, full)
-    with pytest.raises(DeviceError, match=r"^emulator-5554 has no room to install the app \(INSUFFICIENT_STORAGE\): "):
+    with pytest.raises(DeviceError, match=r"^emulator-5554 has no room to install the app: "):
         drv.install(Path("x.apk"))
 
 

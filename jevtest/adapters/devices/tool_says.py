@@ -68,9 +68,9 @@ def declared(permission: str, dumpsys_package: str) -> bool:
     return re.search(rf"^\s*{re.escape(permission)}\s*$", dumpsys_package, re.MULTILINE) is not None
 
 
-OUT_OF_ROOM = "INSUFFICIENT_STORAGE"
-"""In `adb install`'s failure when the device has no room (measured: `Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE:
-Failed to override installation location]`, an emulator with 663 MB free)."""
+OUT_OF_ROOM = ("INSUFFICIENT_STORAGE", "not enough space")
+"""In `adb install`'s failure when the device has no room: `Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: …]`, or a
+Java stack trace with `IOException: Requested internal only, but not enough space` (both seen on Android 17)."""
 
 OTHER_KEY = "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
 """In `adb install`'s failure when the app is installed signed with another key (measured: `Failure
