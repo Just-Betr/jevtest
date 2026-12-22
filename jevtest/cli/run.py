@@ -250,7 +250,7 @@ class Runs:
 def _result(job: Job, outcome: JobResult | Exception) -> JobResult:
     """A job's result, or its error raised, naming the device (a jevtest error) or as it was (a bug)."""
     if isinstance(outcome, JevtestError):
-        raise type(outcome)(f"{job.tag}: {outcome}")
+        raise JevtestError(f"{job.tag}: {outcome}") from outcome
     if isinstance(outcome, Exception):
         raise outcome
     return outcome

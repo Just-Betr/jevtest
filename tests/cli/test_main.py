@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import signal
 import sys
@@ -12,6 +13,7 @@ import pytest
 
 from jevtest import __version__
 from jevtest.adapters.devices._typing import override
+from jevtest.adapters.devices.common import AgentRefused
 from jevtest.adapters.jev.client import JevClient, Reply
 from jevtest.cli import main as cli
 from jevtest.cli.run import slug
@@ -566,7 +568,14 @@ def test_tests_are_split_across_devices_and_run_at_once(tmp_path, monkeypatch, f
     assert sorted(p.name for p in (stamp_of(tmp_path) / "android").iterdir()) == ["Pixel_4a", "Pixel_8", "Pixel_9"]
 
 
-@pytest.mark.parametrize(("error", "code"), [(DeviceError("no such phone"), 2), (RuntimeError("bug"), None)])
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (DeviceError("no such phone"), 2),
+        (AgentRefused("agent", "/tap", "no such phone"), 2),  # an error made from more than its message
+        (RuntimeError("bug"), None),
+    ],
+)
 def test_a_device_that_fails_to_start_is_reported_after_the_others(tmp_path, monkeypatch, fakes, capsys, error, code):
     tests = "  - {name: A, fresh: true, steps: [back]}\n  - {name: B, fresh: true, steps: [back]}\n"
     f = spec_file(tmp_path, tests=tests, device="device: {android: [Good, Bad]}\n")
@@ -584,7 +593,7 @@ def test_a_device_that_fails_to_start_is_reported_after_the_others(tmp_path, mon
             fakes.run(files=(str(f),))
     else:
         assert fakes.run(files=(str(f),)) == code
-        assert "error: android · Bad: no such phone" in capsys.readouterr().err
+        assert re.search("error: android · Bad: .*no such phone", capsys.readouterr().err)
     assert "back" in good.names()  # the good phone still ran its test
 
 
