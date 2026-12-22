@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - A connection to Jev that dropped mid-request crashed the run: it's asked again, like any other network error.
 - A phone unplugged during a run kept what a step had changed (dark mode, network, rotation), and jevtest forgot it:
