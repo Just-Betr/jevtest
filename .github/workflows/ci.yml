@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv build
-      - run: uvx twine check --strict dist/*
+      - run: uv run --locked --all-groups twine check --strict dist/*
       - name: The wheel installs on its own and runs
         run: uv run --isolated --no-project --with dist/*.whl jevtest --version
 

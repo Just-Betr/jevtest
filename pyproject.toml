@@ -68,6 +68,7 @@ dev = [
     "import-linter>=2.1",
     "codespell>=2.4",
     "pre-commit>=4",
+    "twine>=6",
 ]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
