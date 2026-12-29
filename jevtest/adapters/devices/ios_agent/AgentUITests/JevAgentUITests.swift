@@ -16,6 +16,7 @@ final class JevAgentUITests: XCTestCase {
     private static let barHeight: CGFloat = 60  // points: the most a bar above the keyboard is tall
     private var issues: [String] = []
     private var token = Data()
+    private static let requestLimit = 1 << 20  // bytes: far more than any request jevtest sends
 
     // A failed XCUITest call (e.g. typing with no focus) would normally fail and end
     // this long-running test, killing the agent. Record it and report it instead.
@@ -51,7 +52,7 @@ final class JevAgentUITests: XCTestCase {
     // MARK: HTTP
 
     private func receive(_ conn: NWConnection, buffer: Data) {
-        conn.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, done, error in
+        conn.receive(minimumIncompleteLength: 1, maximumLength: Self.requestLimit) { [weak self] data, _, done, error in
             guard let self else { return }
             var buf = buffer
             if let data { buf.append(data) }
@@ -64,7 +65,7 @@ final class JevAgentUITests: XCTestCase {
                     let reply = self.handle(path: path, body: body)
                     Self.send(conn, reply)
                 }
-            } else if done || error != nil {
+            } else if done || error != nil || buf.count > Self.requestLimit {
                 conn.cancel()
             } else {
                 self.receive(conn, buffer: buf)
@@ -88,7 +89,8 @@ final class JevAgentUITests: XCTestCase {
         for line in lines {
             let lower = line.lowercased()
             if lower.hasPrefix("content-length:") {
-                length = Int(line.split(separator: ":")[1].trimmingCharacters(in: .whitespaces)) ?? 0
+                let value = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
+                length = min(max(Int(value) ?? 0, 0), requestLimit)
             } else if lower.hasPrefix("x-jevtest-token:") {
                 given = Data(line.dropFirst("x-jevtest-token:".count).trimmingCharacters(in: .whitespaces).utf8)
             }

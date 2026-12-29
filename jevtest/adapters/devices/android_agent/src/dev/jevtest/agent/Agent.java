@@ -18,8 +18,12 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -65,6 +69,7 @@ public class Agent extends Instrumentation {
     /** What every request must carry in X-Jevtest-Token: any app on the device can reach the port. */
     private byte[] token = new byte[0];
     private static final int CLIENT_MS = 5000;
+    private static final int REQUEST_LIMIT = 1 << 20;  // bytes: far more than any request jevtest sends
     /** The last toast's text, and when it was shown (uptime milliseconds): a toast isn't in any window the tree
      *  reads, and Android says only that it was shown (one accessibility event), not when it goes. */
     private volatile String toastText;
@@ -113,8 +118,7 @@ public class Agent extends Instrumentation {
             while (true) {
                 try (Socket client = server.accept()) {
                     client.setSoTimeout(CLIENT_MS);  // one that connects and says nothing must not hold up jevtest
-                    BufferedReader in = new BufferedReader(
-                            new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
+                    BufferedReader in = head(client.getInputStream());
                     // Request line: "GET /path?to=R HTTP/1.1"
                     String[] parts = String.valueOf(in.readLine()).split(" ");
                     String target = parts.length > 1 ? parts[1] : "";
@@ -147,6 +151,27 @@ public class Agent extends Instrumentation {
             return;
         }
         finish(0, new Bundle());
+    }
+
+    /** The request up to its blank line, bounded in size and in total time: any app on the device can connect, and
+     *  one that sends an endless line, or a byte at a time, must not stop the agent or hold it up. */
+    private static BufferedReader head(InputStream stream) throws IOException {
+        long deadline = SystemClock.uptimeMillis() + CLIENT_MS;
+        ByteArrayOutputStream head = new ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        String text = "";
+        while (!text.contains("\r\n\r\n")) {
+            int read = stream.read(chunk);
+            if (read < 0) {
+                break;
+            }
+            head.write(chunk, 0, read);
+            if (head.size() > REQUEST_LIMIT || SystemClock.uptimeMillis() > deadline) {
+                throw new IOException("the request is too big or too slow");
+            }
+            text = head.toString("UTF-8");
+        }
+        return new BufferedReader(new StringReader(text));
     }
 
     /** Whether the request's headers carry the run's token; compared in constant time. */
