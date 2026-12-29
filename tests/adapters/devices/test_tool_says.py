@@ -70,3 +70,5 @@ def test_what_xctest_typed_is_taken_out_of_its_output():
     assert scrub("second secret\n") == ""
     assert scrub("third' into Application 'dev.demo'\n") == "' into Application 'dev.demo'\n"
     assert scrub("    t =  6.0s Tap\n") == "    t =  6.0s Tap\n"
+    assert scrub("error: Type 'Foo' has no member\n") == "error: Type 'Foo' has no member\n"
+    assert scrub("next line\n") == "next line\n"

@@ -133,7 +133,7 @@ Tools (measured: `xcrun: error: unable to find utility "simctl", not a developer
 
 # --- XCUITest -----------------------------------------------------------------------------------------------------
 
-_TYPE = re.compile(r"\bType '")
+_TYPE = re.compile(r"^\s*t = +[\d.]+s +Type '")  # an activity line: other lines can say "Type '"
 _TYPED = re.compile(r"' (?:into|key)\b")
 
 
