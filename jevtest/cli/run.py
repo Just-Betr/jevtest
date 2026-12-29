@@ -121,8 +121,19 @@ def junit_name(job: Job) -> str:
 
 
 def slug(text: str) -> str:
-    """`text` as a safe folder name."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("_") or "device"
+    """`text` as a safe folder name: letters of any script, and never `.` or `..`."""
+    return re.sub(r"[^\w.-]+", "_", text).strip("._") or "device"
+
+
+def _folders(devices: Sequence[str]) -> list[str]:
+    """A results folder name for each device, all different, also on a disk that ignores case."""
+    names: list[str] = []
+    taken: set[str] = set()
+    for name in map(slug, devices):
+        free = next(n for i in itertools.count(1) if (n := name if i == 1 else f"{name}-{i}").casefold() not in taken)
+        taken.add(free.casefold())
+        names.append(free)
+    return names
 
 
 def plan(suite: Suite, out: Path, label: str, printer: Printer) -> list[Job]:
@@ -130,12 +141,12 @@ def plan(suite: Suite, out: Path, label: str, printer: Printer) -> list[Job]:
     jobs: list[Job] = []
     for platform in suite.apps:
         devices = suite.devices[platform]
-        for device, tests in zip(devices, shard(suite.tests, len(devices)), strict=True):
+        for device, folder, tests in zip(devices, _folders(devices), shard(suite.tests, len(devices)), strict=True):
             named = tag(label, platform.value, device)
             if not tests:
                 printer.block(named, [f"no tests left for this device ({len(devices)} devices, fewer groups of tests)"])
                 continue
-            jobs.append(Job(replace(suite, tests=tests), platform, device, out / platform.value / slug(device), named))
+            jobs.append(Job(replace(suite, tests=tests), platform, device, out / platform.value / folder, named))
     return jobs
 
 
@@ -279,15 +290,20 @@ def run_command(
     suites: list[JunitSuite] = []
     for suite, env in loaded:  # one file at a time; its devices at the same time
         label = suite.path.relative_to(root).with_suffix("").as_posix() if len(loaded) > 1 else ""
-        done = _run_file(
-            suite,
-            env,
-            label=label,
-            out=out / label if label else out,
-            runs=runs,
-            options=options,
-            make_client=make_client,
-        )
+        try:
+            done = _run_file(
+                suite,
+                env,
+                label=label,
+                out=out / label if label else out,
+                runs=runs,
+                options=options,
+                make_client=make_client,
+            )
+        except JevtestError:
+            if suites:  # the files that did run keep their report
+                write_junit(out / "junit.xml", suites)
+            raise
         suites += [JunitSuite(junit_name(r.job), r.result, r.logs) for r in done]
     write_junit(out / "junit.xml", suites)
     return _report_all(suites, files=len(loaded), junit=out / "junit.xml")

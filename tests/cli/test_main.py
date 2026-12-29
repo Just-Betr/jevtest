@@ -599,6 +599,35 @@ def test_a_device_that_fails_to_start_is_reported_after_the_others(tmp_path, mon
 
 def test_slug():
     assert slug("iPhone 17 Pro (2)") == "iPhone_17_Pro_2" and slug("///") == "device"
+    assert slug("Zoë の iPhone") == "Zoë_の_iPhone" and slug("..") == "device"
+
+
+def test_devices_whose_names_make_one_folder_name_keep_their_own_results(tmp_path, monkeypatch, fakes):
+    tests = "".join(f"  - {{name: T{i}, fresh: true, steps: [back]}}\n" for i in range(3))
+    f = spec_file(tmp_path, tests=tests, device="device: {android: [Pixel 8, Pixel/8, pixel 8]}\n")
+    monkeypatch.chdir(tmp_path)
+    assert fakes.run(files=(str(f),)) == 0
+    reports = sorted((stamp_of(tmp_path) / "android").glob("*/report.json"))
+    assert [p.parent.name for p in reports] == ["Pixel_8", "Pixel_8-2", "pixel_8-3"]
+    assert {json.loads(p.read_text())["tests"][0]["name"] for p in reports} == {"T0", "T1", "T2"}
+
+
+def test_an_error_in_a_later_file_keeps_the_earlier_files_junit(tmp_path, monkeypatch, fakes):
+    for name in ("a", "b"):
+        spec_file(tmp_path, f"s/{name}.yaml", tests=f"  - {{name: {name}, fresh: true, steps: [back]}}\n")
+    monkeypatch.chdir(tmp_path)
+    made = []
+
+    def make_device(platform, device, app, progress):
+        made.append(device)
+        if len(made) == len("ab"):
+            raise DeviceError("gone")
+        return FakeDevice()
+
+    fakes.make_device = make_device
+    assert fakes.run(files=("s",)) == 2
+    cases = ET.parse(stamp_of(tmp_path) / "junit.xml").findall(".//testcase")
+    assert [c.attrib["name"] for c in cases] == ["a"]
 
 
 # --- pruning the lockfile ----------------------------------------------------------------------------
