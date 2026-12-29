@@ -6,6 +6,7 @@ printed together, tagged with the device, so output never interleaves.
 
 from __future__ import annotations
 
+import re
 import sys
 import threading
 from collections.abc import Sequence
@@ -17,6 +18,14 @@ from jevtest.domain.model import ModelCall, Picked
 from jevtest.domain.results import CheckResult, RunResult, StepResult, TestResult
 from jevtest.domain.steps import Test
 from jevtest.domain.words import plural
+
+CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+"""Control characters other than tab and newline: a terminal obeys them."""
+
+
+def printable(text: str) -> str:
+    """`text` safe to print: what an app or a tool said can't clear the terminal, retitle it or overwrite a line."""
+    return CONTROL.sub("\N{REPLACEMENT CHARACTER}", text)
 
 
 class Printer:
@@ -37,7 +46,7 @@ class Printer:
         if self.parallel:
             lines = [f"[{tag}] {line}" if line else line for line in "\n".join(lines).split("\n")]
         with self._lock:
-            print("\n".join(lines), file=self.out, flush=True)
+            print(printable("\n".join(lines)), file=self.out, flush=True)
 
 
 class ConsoleListener:

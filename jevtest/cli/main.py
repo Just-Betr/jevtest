@@ -34,6 +34,7 @@ from jevtest.domain.failures import JevtestError
 from jevtest.domain.kinds import Platform
 from jevtest.domain.ports import Clock, Device
 
+from .console import printable
 from .inspect import InspectOptions, inspect_command
 from .run import FindDevice, MakeClient, MakeDevice, RunOptions, run_command
 
@@ -54,7 +55,7 @@ FIND_DEVICE: FindDevice = functools.partial(find_device, CLAIMS)
 
 def make_client(model: str, api_key: str | None) -> JevClient:
     """The real Jev client for `model`; retries are reported on stderr."""
-    return JevClient(model, api_key, log=lambda message: print(message, file=sys.stderr, flush=True))
+    return JevClient(model, api_key, log=lambda message: print(printable(message), file=sys.stderr, flush=True))
 
 
 def parser() -> argparse.ArgumentParser:
@@ -142,7 +143,7 @@ def main(
                 find,
                 clock=clock or SystemClock(),
                 read_line=read_line,
-                say=print,
+                say=lambda message: print(printable(message)),
             ),
             "devices put back",
         )
@@ -167,7 +168,7 @@ def _guarded(command: Callable[[], int], stopped: str) -> int:
     try:
         return command()
     except JevtestError as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(printable(f"error: {e}"), file=sys.stderr)
         return 2
     except KeyboardInterrupt as e:
         signum = e.signum if isinstance(e, Stopped) else signal.SIGINT

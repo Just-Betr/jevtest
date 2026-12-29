@@ -4,6 +4,7 @@
 
 ### Security
 
+- Text read from an app or a tool can no longer send control codes to your terminal.
 - The iOS agent no longer crashes on a malformed `Content-Length`, which anything able to reach its port could
   send without the token.
 - Both agents now limit a request's size, and the Android agent its total time, so another app can't stop it or
