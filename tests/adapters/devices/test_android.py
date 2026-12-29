@@ -332,6 +332,34 @@ def test_a_password_field_is_typed_key_by_key(drv, adb, agent):
     ]
 
 
+@pytest.mark.parametrize(
+    ("failure", "said"),
+    [
+        (ToolFailed(["adb", "shell", "input text my%spa%; input text ss"], 1, "Killed"), "Killed"),
+        (ToolFailed(["adb", "shell", "input text my%spa%; input text ss"], 1, ""), "adb failed"),
+        (DeviceError("Timed out after 60s: adb shell input text my%spa%; input text ss"), "adb didn't answer"),
+    ],
+)
+def test_a_password_that_couldnt_be_typed_is_not_in_the_error(drv, adb, agent, failure, said):
+    """Quoted for the shell it isn't the value jevtest hides, so it would be printed and written to the reports."""
+    agent.replies["/tree"] = PASSWORD_FOCUSED
+    adb.rules["input text"] = failure
+    with pytest.raises(DeviceError, match=f"^Couldn't type the password: {said}$"):
+        drv.type_text("my pa%ss")
+
+
+def test_the_agent_is_started_with_the_token_every_request_carries(drv, agent):
+    (cmd, _), *_ = agent.started
+    drv.screen()
+    assert agent.tokens == {cmd[cmd.index("token") + 1]} and len(drv.token) > 32
+
+
+def test_a_screen_that_isnt_xml_is_a_device_error(drv, agent):
+    agent.replies["/tree"] = "<hierarchy><node"
+    with pytest.raises(DeviceError, match="^the Android agent's screen can't be read"):
+        drv.screen()
+
+
 def test_type_text_blank_lines_are_just_enter(drv, adb, agent):
     agent.replies["/insert"] = "inserted"
     drv.type_text("a\n\nb")
@@ -369,7 +397,7 @@ def test_non_us_letters_go_into_a_password_field_by_the_agent(drv, adb, agent):
 def test_non_us_letters_into_a_password_field_with_text_say_why(drv, agent):
     agent.replies["/tree"] = PASSWORD_FOCUSED
     agent.replies["/insert"] = "a password field hides its text, so text can only be put into it while it's empty"
-    with pytest.raises(DeviceError, match="^Couldn't type 'Zoë': a password field hides its text"):
+    with pytest.raises(DeviceError, match="^Couldn't type into the field: a password field hides its text"):
         drv.type_text("Zoë")
 
 
@@ -405,7 +433,7 @@ def test_another_install_failure_is_as_it_came(drv, adb):
 
 def test_text_the_agent_couldnt_put_in_says_why(drv, agent):
     agent.replies["/insert"] = "no text field has input focus"
-    with pytest.raises(DeviceError, match="^Couldn't type 'café': no text field has input focus$"):
+    with pytest.raises(DeviceError, match="^Couldn't type into the field: no text field has input focus$"):
         drv.type_text("café")
 
 

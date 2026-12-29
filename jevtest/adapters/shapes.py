@@ -6,6 +6,7 @@ the checker follows every value from the parser to where it becomes a domain typ
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TypeGuard
 
@@ -27,6 +28,22 @@ def read_user_text(path: Path, error: type[JevtestError], shown: str, fix: str) 
         return path.read_text(encoding=USER_TEXT)
     except UnicodeDecodeError:
         raise error(f"{shown} isn't UTF-8 text: {fix}") from None
+
+
+def replace_text(path: Path, text: str) -> None:
+    """Write the file in one step: a run stopped partway leaves it as it was, never half written.
+
+    Raises:
+        OSError: It can't be written.
+    """
+    final = path.resolve()  # a link stays a link
+    part = final.with_name(f"{final.name}.{os.getpid()}.part")
+    try:
+        part.write_text(text, encoding="utf-8")
+        part.replace(final)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
 
 
 def is_mapping(value: object) -> TypeGuard[dict[object, object]]:

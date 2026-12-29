@@ -10,6 +10,13 @@ issue.
   the app shows on screen is part of that; password fields show only dots.
 - **`${NAME}` values** from `.env` or the environment are put into the app only when a step needs them. Logs,
   reports and everything sent to Jev keep the `${NAME}`, including where the app shows the value on screen.
-- **The lockfile** stores Jev's answers and the screens they were asked about. Review it before committing if your
-  app shows sensitive data on screen.
+- **The lockfile** stores Jev's answers, a hash of each screen they were asked about, and the names of the elements the
+  saved `do:` steps use. The JSON report and the screenshots in the results folder do show whole screens: treat that
+  folder as you would the app.
 - Nothing else leaves the machine.
+
+## How jevtest protects a run
+
+- The API key is sent only to `api.typesafe.ai`: a redirect to another host is refused.
+- The on-device agents answer only requests with the run's own random token, on both platforms.
+- The cache folder is made readable by you alone.

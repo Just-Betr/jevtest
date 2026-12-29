@@ -14,8 +14,9 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Protocol, Self
+from typing import IO, Protocol, Self
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.shapes import is_json_object, objects_by_key
 from jevtest.domain.failures import ModelError, SetupRefused
 from jevtest.domain.settings import DEFAULTS
@@ -47,6 +48,26 @@ class _Response(Protocol):
 
 
 UrlOpen = Callable[..., _Response]
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuses redirects: urllib would send the API key along to whatever host one names."""
+
+    @override
+    def redirect_request(  # noqa: PLR0917 - urllib's own signature
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: http.client.HTTPMessage,
+        newurl: str,
+    ) -> None:
+        """None: the redirect becomes the `HTTPError` it came as."""
+
+
+OPENER = urllib.request.build_opener(_NoRedirects)
+"""Sends requests to Jev, through the proxy the environment names, if any."""
 
 
 @dataclass(frozen=True)
@@ -96,7 +117,7 @@ class JevClient:
         timeout: float = TIMEOUT,
         retries: int = 4,
         sleep: Callable[[float], None] = time.sleep,
-        urlopen: UrlOpen = urllib.request.urlopen,
+        urlopen: UrlOpen = OPENER.open,
     ) -> None:
         if not api_key:
             raise ModelError(

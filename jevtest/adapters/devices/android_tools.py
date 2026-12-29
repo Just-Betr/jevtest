@@ -6,6 +6,7 @@ Everything here runs on the computer; nothing talks to the app. `android.Android
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -16,7 +17,7 @@ from pathlib import Path
 from jevtest.domain.failures import DeviceError
 
 from .cache import AgentBuilds, BuildInUse, cache_dir, digest
-from .common import Progress, run
+from .common import Progress, call_agent, run
 
 AGENT_SRC = Path(__file__).resolve().parent / "android_agent"
 """The on-device agent's source, built into an APK the first time a version is needed."""
@@ -33,16 +34,28 @@ def sdk_root() -> Path | None:
     return None
 
 
+def _newest(root: Path | None, pattern: str) -> list[Path]:
+    """What matches `pattern` in the SDK, oldest version first: ``android-9`` before ``android-36``.
+
+    The version is in the name of the pattern's second folder; a release candidate comes before its release.
+    """
+
+    def version(path: Path) -> tuple[list[int], bool]:
+        number, rc, _ = path.relative_to(root or path).parts[1].partition("-rc")
+        return [int(n) for n in re.findall(r"\d+", number)], not rc
+
+    return sorted(root.glob(pattern), key=version) if root else []
+
+
 def _tool(name: str, sdk_subpath: str, hint: str) -> str:
     """An SDK tool: on the PATH, or the highest version in the SDK."""
     found = shutil.which(name)
     if found:
         return found
-    root = sdk_root()
-    matches = sorted(root.glob(sdk_subpath)) if root else []
+    matches = _newest(sdk_root(), sdk_subpath)
     if not matches:
         raise DeviceError(f"{name} not found. {hint}")
-    return str(matches[-1])  # highest version for build-tools/*
+    return str(matches[-1])
 
 
 def adb_path() -> str:
@@ -95,11 +108,10 @@ def pick_device(wanted: str, serials: list[str]) -> str:
     return matches[0]
 
 
-def http_get(url: str, timeout: float) -> str:
-    """A GET to the agent on its forwarded localhost port."""
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
-        body: bytes = resp.read()
-    return body.decode()
+def http_get(url: str, timeout: float, token: str) -> str:
+    """A GET to the agent on its forwarded localhost port, carrying the run's token (it refuses one without it)."""
+    req = urllib.request.Request(url, headers={"X-Jevtest-Token": token})
+    return call_agent(req, timeout).decode(errors="replace")
 
 
 # Devices tested at the same time share the cached agent: one builds it, the others wait for it.
@@ -134,9 +146,7 @@ def _build_agent(apk: Path, version: str, progress: Progress) -> None:
 
     `apk` appears only once it's whole: a build that stops partway leaves nothing a later run would take for built.
     """
-    root = sdk_root()
-    tools = sorted(root.glob("build-tools/*")) if root else []
-    jars = sorted(root.glob("platforms/android-*/android.jar")) if root else []
+    tools, jars = _newest(sdk_root(), "build-tools/*"), _newest(sdk_root(), "platforms/android-*/android.jar")
     if not tools or not jars:
         raise DeviceError(
             "Android SDK build-tools and a platform are needed to build the jevtest agent: install them in Android "

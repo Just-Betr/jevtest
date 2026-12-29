@@ -1,7 +1,6 @@
 """The Android tools: the SDK, connected devices, building the agent, and calling it."""
 
 import shutil
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -10,7 +9,7 @@ import pytest
 from jevtest.adapters.devices import android_tools
 from jevtest.adapters.devices.cache import digest
 from jevtest.domain.failures import DeviceError
-from tests.adapters.devices.conftest import swap
+from tests.adapters.devices.conftest import answering, swap
 from tests.conftest import PROGRESS, PROGRESS_MESSAGES
 
 
@@ -134,16 +133,20 @@ def test_build_agent_needs_a_jdk(monkeypatch, tmp_path, have, missing):
         android_tools.build_agent(PROGRESS)
 
 
-def test_http_get(monkeypatch):
-    class R:
-        def read(self):
-            return b"ok"
+def test_the_agent_is_called_directly_with_the_runs_token(monkeypatch):
+    """A company proxy in the environment can't reach the agent on this machine, and mustn't see the screen."""
+    with answering(b"ok \xff") as (agent, got), answering(b"proxied") as (proxy, _):
+        monkeypatch.setenv("http_proxy", proxy)
+        monkeypatch.delenv("no_proxy", raising=False)
+        assert android_tools.http_get(f"{agent}/tree", timeout=5, token="t0k") == "ok \N{REPLACEMENT CHARACTER}"
+    path, headers, _ = got[0]
+    assert path == "/tree" and headers["X-Jevtest-Token"] == "t0k"
 
-        def __enter__(self):
-            return self
 
-        def __exit__(self, *a):
-            return False
-
-    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: R())
-    assert android_tools.http_get("http://x", timeout=1) == "ok"
+def test_the_newest_version_is_used_by_number_not_by_letter(tmp_path, monkeypatch):
+    for name in ("9.0.2", "36.1.0", "37.0.0-rc2", "37.0.0", "4.4W"):
+        (tmp_path / "build-tools" / name).mkdir(parents=True)
+        (tmp_path / "build-tools" / name / "aapt2").touch()
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    swap(monkeypatch, "sdk_root", lambda: tmp_path)
+    assert android_tools.aapt2_path() == str(tmp_path / "build-tools/37.0.0/aapt2")

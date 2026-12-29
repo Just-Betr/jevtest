@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
+from jevtest.domain.failures import DeviceError
 from jevtest.domain.screen import Bounds, Element, Screen
 from jevtest.domain.words import lines, one_line
 
@@ -55,9 +56,21 @@ Size = Callable[[int], tuple[int, int]]
 """The screen's size in pixels for a rotation (0-3, as the agent reports it)."""
 
 
+def read_tree(xml: str) -> ET.Element:
+    """The agent's dump, parsed.
+
+    Raises:
+        DeviceError: It isn't XML.
+    """
+    try:
+        return ET.fromstring(xml)
+    except ET.ParseError as e:
+        raise DeviceError(f"the Android agent's screen can't be read ({e})") from None
+
+
 def parse_screen(xml: str, size: Size) -> Screen:
     """The screen the XML describes, at the size its rotation gives."""
-    root = ET.fromstring(xml)
+    root = read_tree(xml)
     width, height = size(int(root.get("rotation", "0")))
     return Screen(
         width=width,
@@ -121,7 +134,7 @@ def focused_field(xml: str) -> Focus | None:
                 return found
         return None
 
-    return walk(ET.fromstring(xml), ())
+    return walk(read_tree(xml), ())
 
 
 def typing_ready(xml: str, before: Focus | None = None, tapped: tuple[int, int] | None = None) -> bool:
@@ -132,7 +145,7 @@ def typing_ready(xml: str, before: Focus | None = None, tapped: tuple[int, int] 
     the email field). Where the field is in the tree tells them apart, as its place on screen can't: the keyboard
     slides up and the app scrolls the focused field out from under the tap.
     """
-    root = ET.fromstring(xml)
+    root = read_tree(xml)
     now = focused_field(xml)
     if not keyboard_up(root) or now is None:
         return False
@@ -146,7 +159,7 @@ def has_empty_webview(xml: str) -> bool:
     """Whether a WebView is on screen with no content yet (its page reaches the tree a moment later)."""
     return any(
         node.get("class") == "android.webkit.WebView" and node.find(".//node") is None
-        for node in ET.fromstring(xml).iter("node")
+        for node in read_tree(xml).iter("node")
     )
 
 

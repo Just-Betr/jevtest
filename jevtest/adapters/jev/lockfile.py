@@ -17,7 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, TypedDict, TypeGuard
 
-from jevtest.adapters.shapes import is_json_object, is_list, objects_by_key, read_user_text
+from jevtest.adapters.shapes import is_json_object, is_list, objects_by_key, read_user_text, replace_text
 from jevtest.domain.decisions import STEP_ACTIONS, SavedStep, Target
 from jevtest.domain.failures import ModelError, NotRecorded
 from jevtest.domain.model import Answer, ModelCall, Question, State
@@ -301,5 +301,5 @@ class LockedModel:
                 "steps": {key: [_step_to_wire(step) for step in steps] for key, steps in store.steps.items()},
                 "decisions": store.entries,
             }
-            store.path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+            replace_text(store.path, json.dumps(data, indent=1, sort_keys=True) + "\n")
             store.dirty = False

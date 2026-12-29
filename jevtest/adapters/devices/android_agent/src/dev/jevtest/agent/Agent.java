@@ -24,6 +24,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -61,6 +62,9 @@ import java.util.regex.Pattern;
  */
 public class Agent extends Instrumentation {
     private int port = 7912;
+    /** What every request must carry in X-Jevtest-Token: any app on the device can reach the port. */
+    private byte[] token = new byte[0];
+    private static final int CLIENT_MS = 5000;
     /** The last toast's text, and when it was shown (uptime milliseconds): a toast isn't in any window the tree
      *  reads, and Android says only that it was shown (one accessibility event), not when it goes. */
     private volatile String toastText;
@@ -76,6 +80,9 @@ public class Agent extends Instrumentation {
         super.onCreate(arguments);
         if (arguments != null && arguments.getString("port") != null) {
             port = Integer.parseInt(arguments.getString("port"));
+        }
+        if (arguments != null && arguments.getString("token") != null) {
+            token = arguments.getString("token").getBytes(StandardCharsets.UTF_8);
         }
         start();
     }
@@ -105,6 +112,7 @@ public class Agent extends Instrumentation {
             sendStatus(0, ready);
             while (true) {
                 try (Socket client = server.accept()) {
+                    client.setSoTimeout(CLIENT_MS);  // one that connects and says nothing must not hold up jevtest
                     BufferedReader in = new BufferedReader(
                             new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
                     // Request line: "GET /path?to=R HTTP/1.1"
@@ -113,6 +121,10 @@ public class Agent extends Instrumentation {
                     int q = target.indexOf('?');
                     String path = q < 0 ? target : target.substring(0, q);
                     Map<String, String> params = query(q < 0 ? "" : target.substring(q + 1));
+                    if (!allowed(in)) {
+                        reply(client, "error: missing or wrong X-Jevtest-Token");
+                        continue;
+                    }
                     if (path.equals("/quit")) {
                         reply(client, "bye");
                         break;
@@ -135,6 +147,19 @@ public class Agent extends Instrumentation {
             return;
         }
         finish(0, new Bundle());
+    }
+
+    /** Whether the request's headers carry the run's token; compared in constant time. */
+    private boolean allowed(BufferedReader in) throws Exception {
+        String given = "";
+        String line;
+        while ((line = in.readLine()) != null && !line.isEmpty()) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).equalsIgnoreCase("X-Jevtest-Token")) {
+                given = line.substring(colon + 1).trim();
+            }
+        }
+        return token.length > 0 && MessageDigest.isEqual(token, given.getBytes(StandardCharsets.UTF_8));
     }
 
     private String answer(UiAutomation ui, String path, Map<String, String> params) throws Exception {
@@ -468,7 +493,7 @@ public class Agent extends Instrumentation {
                 case '"': out.append("&quot;"); break;
                 case '\n': out.append("&#10;"); break;
                 default:
-                    if (c < 0x20 && c != '\t') {
+                    if ((c < 0x20 && c != '\t') || c >= 0xFFFE) {  // not allowed in XML
                         out.append(' ');
                     } else {
                         out.append(c);

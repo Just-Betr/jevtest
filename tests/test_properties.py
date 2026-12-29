@@ -6,6 +6,7 @@ either returns its result or raises jevtest's own error with a message. It never
 
 import contextlib
 import json
+import plistlib
 import string
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -13,15 +14,16 @@ from pathlib import Path
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from jevtest.adapters.devices.android_screen import parse_hierarchy
+from jevtest.adapters.devices.android_screen import parse_hierarchy, read_tree
 from jevtest.adapters.devices.ios_screen import AgentTree, parse_tree
+from jevtest.adapters.devices.tool_output import parse_plist
 from jevtest.adapters.jev.lockfile import _entries, request_key
 from jevtest.adapters.jev.wire import answers_from_wire, questions_to_wire
 from jevtest.adapters.testfile.env import read_env
 from jevtest.adapters.testfile.loader import load
 from jevtest.adapters.testfile.steps import ACTIONS, CHECKS, OPTIONS, parse_step
 from jevtest.application.brain import Brain
-from jevtest.domain.failures import ModelError, TestFileError
+from jevtest.domain.failures import DeviceError, ModelError, TestFileError
 from jevtest.domain.model import Choice, ModelCall, Picked, Question, YesNo
 from jevtest.domain.screen import Element, Screen
 from jevtest.domain.words import one_line
@@ -218,3 +220,23 @@ def test_a_target_is_matched_only_by_an_element_that_says_it_exactly_ignoring_ca
         assert found.element in says_it  # matched in code: only ever an exact match
     if not says_it:
         assert found is None and not model.asked  # nothing is guessed, and Jev is never asked
+
+
+PLIST = {"CFBundleIdentifier": "dev.demo", "n": [1, 2.5, True, b"x"], "d": {"k": "v"}}
+
+
+@SETTINGS
+@given(st.sampled_from([plistlib.FMT_XML, plistlib.FMT_BINARY]), st.data())
+def test_a_damaged_plist_is_a_device_error(fmt, data):
+    raw = bytearray(plistlib.dumps(PLIST, fmt=fmt))
+    for at in data.draw(st.lists(st.integers(0, len(raw) - 1), min_size=1, max_size=6)):
+        raw[at] = data.draw(st.integers(0, 255))
+    with contextlib.suppress(DeviceError):
+        parse_plist(bytes(raw[: data.draw(st.integers(0, len(raw)))]), "x")
+
+
+@SETTINGS
+@given(st.text(max_size=60) | st.text(alphabet='<>/="ab &;#', max_size=60))
+def test_a_damaged_screen_dump_is_a_device_error(raw):
+    with contextlib.suppress(DeviceError):
+        read_tree(raw)

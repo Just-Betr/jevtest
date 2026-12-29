@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+Security:
+
+- A redirect from Jev's API could have carried the API key to another host: redirects are refused.
+- On Android, any app on the device could use jevtest's agent while a run was on: it answers only requests with the
+  run's own token, as the iOS agent does.
+- When adb failed while typing a password, the error could show the password, in the shell's quoting: errors about typing
+  no longer hold what was typed.
+- The cache folder is made readable by you alone.
+- The release is checked with tools pinned in the lockfile, not whatever version is newest that day.
+
+Fixed:
+
+- With a proxy in the environment (`http_proxy`), every run failed: calls to the agents went to the proxy.
+- An app or tool that printed a character XML can't hold, such as terminal colours, made `junit.xml` unreadable.
+- A damaged `.zip`/`.ipa` or `Info.plist`, a YAML date like `2026-99-99` and an alias inside itself each showed a Python
+  error; they now say what's wrong with which file.
+- A tool that printed a byte that isn't UTF-8 as an agent started made the run wait for it until it timed out.
+- A run stopped while saving a lockfile could leave it half written.
+- The Android SDK's newest tools were picked by letter: `android-9` over `android-36`.
+- Two devices whose names make the same folder name overwrote each other's results.
+- An error in one test file lost the `junit.xml` of the files that had finished.
+
 ## 0.10.1
 
 - A connection to Jev that dropped mid-request crashed the run: it's asked again, like any other network error.

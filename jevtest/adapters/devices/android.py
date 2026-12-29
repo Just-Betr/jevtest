@@ -9,11 +9,11 @@ from __future__ import annotations
 import contextlib
 import http.client
 import re
+import secrets
 import shlex
 import subprocess
 import tempfile
 import urllib.parse
-import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -23,7 +23,16 @@ from jevtest.domain.kinds import AppState, Orientation
 from jevtest.domain.screen import Element, Point, Screen
 
 from . import tool_says as says
-from .android_screen import EDITABLE, Focus, focused_field, has_empty_webview, keyboard_up, parse_screen, typing_ready
+from .android_screen import (
+    EDITABLE,
+    Focus,
+    focused_field,
+    has_empty_webview,
+    keyboard_up,
+    parse_screen,
+    read_tree,
+    typing_ready,
+)
 from .android_tools import aapt2_path, adb_path, build_agent, bundletool_path, devices, http_get, pick_device
 from .cache import cache_dir
 from .common import (
@@ -134,6 +143,7 @@ class AndroidDevice(BaseDevice):
         self.activity = ""
         self._size: tuple[int, int] | None = None
         self.port = 0
+        self.token = secrets.token_urlsafe(32)  # the agent serves only requests that carry this run's token
         self.agent: subprocess.Popen[str] | None = None
         self._undo = Undo(self.serial)  # each entry: the shell command that puts it back
         self._install_agent()
@@ -171,6 +181,9 @@ class AndroidDevice(BaseDevice):
                 "-e",
                 "port",
                 str(AGENT_PORT),
+                "-e",
+                "token",
+                self.token,
                 f"{AGENT_ID}/.Agent",
             ],
             ready="ready=1",
@@ -187,7 +200,7 @@ class AndroidDevice(BaseDevice):
         """
         url = f"http://127.0.0.1:{self.port}{path}"
         try:
-            answer = http_get(url, timeout=AGENT_CALL_TIMEOUT)
+            answer = http_get(url, timeout=AGENT_CALL_TIMEOUT, token=self.token)
         except (OSError, http.client.HTTPException) as e:
             raise DeviceError(
                 f"Lost the Android agent during {path} ({e}): something stopped it, such as another tool using UI "
@@ -486,12 +499,24 @@ class AndroidDevice(BaseDevice):
                     f"/insert?text={urllib.parse.quote(line, safe='')}&fields={','.join(sorted(EDITABLE))}"
                 )
                 if answer != "inserted":
-                    raise DeviceError(f"Couldn't type {line!r}: {answer}")
+                    raise DeviceError(f"Couldn't type into the field: {answer}")
                 continue
             # `input text` types %s as a space and has no escape for it, so each piece ends right after a % and no
             # piece holds a %s of the text's own; spaces are then written as %s (measured).
             pieces = re.findall(r"[^%]*%|[^%]+", line)
-            self.sh("; ".join("input text " + shlex.quote(p.replace(" ", "%s")) for p in pieces))
+            self._type_secret("; ".join("input text " + shlex.quote(p.replace(" ", "%s")) for p in pieces))
+
+    def _type_secret(self, cmd: str) -> None:
+        """Run the shell command that types a password, leaving the command out of its errors.
+
+        The password in it is quoted for the shell, so it isn't the value `hide` looks for.
+        """
+        try:
+            self.sh(cmd)
+        except ToolFailed as e:
+            raise DeviceError(f"Couldn't type the password: {e.output.strip() or 'adb failed'}") from None
+        except DeviceError:
+            raise DeviceError("Couldn't type the password: adb didn't answer") from None
 
     def clear_text(self, element: Element) -> None:
         """Erase a text field: put the cursor after its text, then delete exactly what is there."""
@@ -538,7 +563,7 @@ class AndroidDevice(BaseDevice):
     def hide_keyboard(self) -> None:
         """Close the keyboard with Back, if it's up, and wait until it's gone."""
         # Back closes the keyboard, but with no keyboard it leaves the screen: check right before.
-        if keyboard_up(ET.fromstring(self._agent("/tree"))):
+        if keyboard_up(read_tree(self._agent("/tree"))):
             self.key("back")
             self.wait_until(lambda s: not s.keyboard_visible, "The keyboard did not close")
 
@@ -575,7 +600,7 @@ class AndroidDevice(BaseDevice):
             DeviceError: The screen didn't turn within `FOLLOW_UP` seconds.
         """
         wait_until(
-            lambda: int(ET.fromstring(self._agent("/tree")).get("rotation", "0")) == ROTATIONS[orientation],
+            lambda: int(read_tree(self._agent("/tree")).get("rotation", "0")) == ROTATIONS[orientation],
             f"The screen did not turn to {orientation}",
         )
 
@@ -614,7 +639,7 @@ class AndroidDevice(BaseDevice):
         """Grant the app runtime permissions, by their full names (the test file loader checks they're full)."""
         for permission in permissions:
             try:
-                self.sh(f"pm grant {self.app_id} {permission}")
+                self.sh(f"pm grant {self.app_id} {shlex.quote(permission)}")
             except ToolFailed as e:
                 raise DeviceError(f"Can't grant {permission}: {says.pm_exception(e.output) or e}") from None
             # Android 15 and 17 answer a permission the app doesn't declare with no error, and grant nothing

@@ -1,7 +1,9 @@
 import http.client
+import http.server
 import io
 import json
 import re
+import threading
 import urllib.error
 import urllib.request
 from email.message import Message
@@ -9,6 +11,7 @@ from typing import Self
 
 import pytest
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.jev.client import JevClient
 from jevtest.domain.failures import ModelError, SetupRefused
 
@@ -156,6 +159,32 @@ def test_unreachable_after_retries():
         match=r"^Jev unreachable after 1 retry \(<urlopen error dns>\): check the network; --lock frozen needs none",
     ):
         j.ask("s", Q)
+
+
+def test_the_api_key_never_follows_a_redirect():
+    """urllib sends every header along to the host a redirect names."""
+    got = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{server.server_port}/elsewhere")
+            self.end_headers()
+
+        def do_GET(self):
+            got.append(self.headers["Authorization"])
+
+        @override
+        def log_message(self, format, *args):  # noqa: A002 - its name in http.server
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        with pytest.raises(ModelError, match="^Jev HTTP 302"):
+            JevClient(MODEL, "k", LOGGED.append, url=f"http://127.0.0.1:{server.server_port}/").ask("s", Q)
+        server.shutdown()
+    assert got == []
 
 
 def test_client_errors_are_not_retried():

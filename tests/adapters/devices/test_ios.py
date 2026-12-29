@@ -515,14 +515,12 @@ def test_typing_into_an_empty_field_that_dropped_keys_types_it_again(drv, env):
     assert field.value == "shopper@example.com" and env[1].paths().count("/type") == 2
 
 
-def test_typing_that_keeps_losing_keys_says_what_the_field_shows(drv, env, monkeypatch):
+def test_typing_that_keeps_losing_keys_says_how_many_not_what(drv, env, monkeypatch):
     ticks = iter(range(0, 10000, 4))
     monkeypatch.setattr(time, "monotonic", lambda: next(ticks))
     field = DroppingField(drops=9)
     env[1].replies.update({"/tree": field.tree, "/type": field.type, "/key": field.key})
-    with pytest.raises(
-        DeviceError, match=r"^Typed 'shopper@example.com', but the field shows 'pper@example.com': it lost"
-    ):
+    with pytest.raises(DeviceError, match=r"^The field took 16 of the 19 characters typed: it lost some$"):
         drv.type_text("shopper@example.com")
     assert env[1].paths().count("/type") == 3  # TYPE_TRIES
 

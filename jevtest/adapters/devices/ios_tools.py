@@ -13,6 +13,7 @@ import tempfile
 import threading
 import urllib.request
 import zipfile
+import zlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -21,7 +22,7 @@ from jevtest.domain.failures import DeviceError
 
 from . import tool_says as says
 from .cache import AgentBuilds, cache_dir
-from .common import ToolFailed, run, run_bytes
+from .common import ToolFailed, call_agent, run, run_bytes
 from .tool_output import Object, as_list, as_object, as_text, dig, parse_json, parse_plist, text_at, texts
 
 AGENT_SRC = Path(__file__).resolve().parent / "ios_agent"
@@ -317,7 +318,7 @@ def info_plist(app: Path) -> Object:
                 raw = z.read(f"{_app_in_archive(app, z.namelist())}/Info.plist")
         else:
             raw = (_app_dir(app) / "Info.plist").read_bytes()
-    except (OSError, KeyError) as e:
+    except (KeyError, *UNREADABLE) as e:
         raise DeviceError(f"{app.name} has no readable Info.plist ({e})") from None
     return parse_plist(raw, f"{app.name}'s Info.plist")
 
@@ -326,14 +327,21 @@ def app_bundle(app: Path, workdir: Path) -> Path:
     """The build's .app: itself, or unpacked into `workdir` from a .zip / .ipa.
 
     Raises:
-        DeviceError: It isn't an iOS build.
+        DeviceError: It isn't an iOS build, or can't be unpacked.
     """
     if not _is_archive(app):
         return _app_dir(app)
-    with zipfile.ZipFile(app) as z:
-        inside = _app_in_archive(app, z.namelist())
-        z.extractall(workdir)
+    try:
+        with zipfile.ZipFile(app) as z:
+            inside = _app_in_archive(app, z.namelist())
+            z.extractall(workdir)
+    except UNREADABLE as e:
+        raise DeviceError(f"{app.name} can't be unpacked ({e})") from None
     return workdir / inside
+
+
+UNREADABLE = (OSError, zipfile.BadZipFile, zlib.error, RuntimeError)
+"""What reading a damaged .zip / .ipa raises, or one that's encrypted or packed in a way Python can't read."""
 
 
 NOT_A_BUILD = "iOS needs an .app (or a .zip/.ipa containing one), got {name}"
@@ -366,9 +374,7 @@ def http_post(url: str, body: Mapping[str, object], timeout: float, token: str) 
     """A POST to the agent, carrying the run's token (the agent refuses a request without it); its JSON reply."""
     headers = {"Content-Type": "application/json", "X-Jevtest-Token": token}
     req = urllib.request.Request(url, method="POST", data=json.dumps(body).encode(), headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw: bytes = resp.read()
-    return as_object(parse_json(raw, "the iOS agent's reply"), "the iOS agent's reply")
+    return as_object(parse_json(call_agent(req, timeout), "the iOS agent's reply"), "the iOS agent's reply")
 
 
 def build_agent_with_xcodebuild(out: Path, destination: str, signing: list[str]) -> None:

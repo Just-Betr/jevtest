@@ -7,12 +7,13 @@ import re
 import subprocess
 import threading
 import time
+import urllib.request
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
-from jevtest.adapters.shapes import is_json_object
+from jevtest.adapters.shapes import is_json_object, replace_text
 from jevtest.domain.failures import DeviceError
 from jevtest.domain.kinds import AppState, Direction
 from jevtest.domain.screen import EDGE, SIDE_EDGE, Bounds, Element, Screen
@@ -67,6 +68,16 @@ def wait_until(condition: Callable[[], bool], what: str) -> None:
         time.sleep(CHECK_INTERVAL)
 
 
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def call_agent(request: urllib.request.Request, timeout: float) -> bytes:
+    """The on-device agent's reply, asked directly: a proxy the environment names can't reach it, and mustn't see it."""
+    with _LOCAL.open(request, timeout=timeout) as resp:
+        body: bytes = resp.read()
+    return body
+
+
 def run_bytes(cmd: list[str], *, timeout: float = 120, check: bool = True) -> bytes:
     """Run a command and return its output.
 
@@ -79,6 +90,8 @@ def run_bytes(cmd: list[str], *, timeout: float = 120, check: bool = True) -> by
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False)
     except FileNotFoundError:
         raise DeviceError(f"Command not found: {cmd[0]}") from None
+    except OSError as e:
+        raise DeviceError(f"Can't run {cmd[0]}: {e.strerror}") from None
     except subprocess.TimeoutExpired:
         raise DeviceError(f"Timed out after {timeout:g}s: {' '.join(map(str, cmd))}") from None
     if check and p.returncode != 0:
@@ -127,7 +140,7 @@ class Undo:
             return
         back = how()
         try:
-            self.path.write_text(json.dumps({**self._entries, what: back}))
+            replace_text(self.path, json.dumps({**self._entries, what: back}))
         except OSError as e:
             raise unwritable(e, f"note how to put back {what}", ", so it wasn't changed") from None
         self._entries[what] = back
@@ -145,7 +158,7 @@ class Undo:
         self._entries = dict(left)
         try:
             if left:
-                self.path.write_text(json.dumps(self._entries))
+                replace_text(self.path, json.dumps(self._entries))
             else:
                 self.path.unlink(missing_ok=True)
         except OSError as e:
@@ -174,7 +187,8 @@ def start_process(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        encoding="utf-8",
+        errors="replace",  # a byte that isn't UTF-8 must not end the reading, and the run with it
         env=env,
         start_new_session=True,
     )

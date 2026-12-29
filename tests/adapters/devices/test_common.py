@@ -68,6 +68,19 @@ def test_start_process_returns_when_ready(tmp_path):
     assert proc.poll() is not None
 
 
+def test_a_helper_that_prints_a_byte_that_isnt_utf_8_is_still_read(tmp_path):
+    log = tmp_path / "agent.log"
+    code = "import sys, time; sys.stdout.buffer.write(b'\\xff\\nREADY\\n'); sys.stdout.flush(); time.sleep(30)"
+    stop_process(start_process(py(code), ready="READY", log=log, timeout=10))
+    assert log.read_text(encoding="utf-8").startswith("\N{REPLACEMENT CHARACTER}\n")
+
+
+def test_a_tool_that_cant_be_run_says_so(tmp_path):
+    (tmp_path / "adb").write_text("")  # there, but not executable
+    with pytest.raises(DeviceError, match=r"^Can't run .*/adb: Permission denied$"):
+        run([str(tmp_path / "adb")])
+
+
 def test_a_helper_gets_no_input(tmp_path):
     log = tmp_path / "agent.log"
     proc = start_process(

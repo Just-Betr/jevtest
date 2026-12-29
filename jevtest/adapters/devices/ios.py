@@ -255,7 +255,7 @@ class IOSDevice(BaseDevice):
 
     def _log_tail(self) -> str:
         """The end of the agent's log, for error messages."""
-        return self.agent_log.read_text()[-1500:] if self.agent_log.exists() else "(no log)"
+        return self.agent_log.read_text(errors="replace")[-1500:] if self.agent_log.exists() else "(no log)"
 
     def _call(self, path: str, **body: object) -> Object:
         """Call the agent; on an iPhone, find the tunnel again once if the call fails (it moves on relock).
@@ -498,7 +498,7 @@ class IOSDevice(BaseDevice):
         # until it's all there, or the field went away (typing submitted it)
         while (shown := self._shown_after_typing(text)) is not None and (now := self._typing_field()) is not None:
             if tries == TYPE_TRIES:
-                raise DeviceError(f"Typed {text!r}, but the field shows {shown!r}: it lost keys as they were typed")
+                raise DeviceError(f"The field took {len(shown)} of the {len(text)} characters typed: it lost some")
             self.clear_text(now)
             self._call("/type", text=text)
             tries += 1

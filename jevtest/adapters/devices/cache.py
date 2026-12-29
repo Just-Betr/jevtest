@@ -37,6 +37,7 @@ def unwritable(error: OSError, doing: str, so: str = "") -> DeviceError:
 def in_use_dir() -> Path:
     """The folder of lock files that mark what runs are using, and of what they must put back on devices."""
     folder = cache_dir() / "in-use"
+    cache_dir().mkdir(mode=0o700, parents=True, exist_ok=True)  # yours alone: it holds commands the next run sends
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 

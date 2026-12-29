@@ -1,14 +1,18 @@
+import contextlib
+import http.server
 import io
 import json
 import plistlib
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.devices import android, android_tools, ios, ios_tools
 from jevtest.adapters.devices.cache import BuildInUse, digest
 from jevtest.adapters.devices.ios import IOSDevice
@@ -95,10 +99,12 @@ class AgentHttp:
             "/quit": "bye",
         }
         self.urls: list[str] = []
+        self.tokens: set[str] = set()
         self.started: list[tuple[object, ...]] = []  # helper processes the driver started or stopped
 
-    def __call__(self, url, timeout):
+    def __call__(self, url, timeout, token):
         self.urls.append(url)
+        self.tokens.add(token)
         reply = self.replies[url.split("7000", 1)[1].split("?")[0]]
         reply = reply.pop(0) if isinstance(reply, list) else reply
         if isinstance(reply, Exception):
@@ -325,3 +331,30 @@ def phone(env, monkeypatch, tmp_path):
     swap(monkeypatch, "provisioned_devices", lambda app: {"00008150-X"})
     sim.rules["security cms"] = plistlib.dumps({"TeamIdentifier": ["TEAM1"]}).decode()
     return env
+
+
+@contextlib.contextmanager
+def answering(reply: bytes):
+    """A server on a port of this machine that answers every request with `reply`: its URL, and the requests it got."""
+    got: list[tuple[str, dict[str, str], bytes]] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            got.append((self.path, dict(self.headers), body))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(reply)
+
+        do_POST = do_GET  # noqa: N815 - http.server's name
+
+        @override
+        def log_message(self, format, *args):  # noqa: A002 - its name in http.server
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", got
+        finally:
+            server.shutdown()

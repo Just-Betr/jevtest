@@ -3,7 +3,6 @@
 import json
 import plistlib
 import shutil
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -13,7 +12,7 @@ from jevtest.adapters.devices import ios_tools
 from jevtest.adapters.devices.common import ToolFailed
 from jevtest.adapters.devices.ios_tools import app_bundle, info_plist, orphaned_agents
 from jevtest.domain.failures import DeviceError
-from tests.adapters.devices.conftest import PHONE, SIMS, make_app, swap
+from tests.adapters.devices.conftest import PHONE, SIMS, answering, make_app, swap
 
 
 def test_simulators_sorted_newest_first(env):
@@ -126,28 +125,26 @@ def test_app_bundle_rejects_bad_input(tmp_path):
             info_plist(path)
 
 
-def test_http_post_roundtrip(monkeypatch):
-    class R:
-        def read(self):
-            return b'{"ok": true}'
+def test_http_post_goes_directly_with_the_runs_token(monkeypatch):
+    with answering(b'{"ok": true}') as (agent, got), answering(b"proxied") as (proxy, _):
+        monkeypatch.setenv("http_proxy", proxy)
+        monkeypatch.delenv("no_proxy", raising=False)
+        assert ios_tools.http_post(f"{agent}/x", {"a": 1}, timeout=5, token="t0k") == {"ok": True}
+    _, headers, body = got[0]
+    assert json.loads(body) == {"a": 1} and headers["X-Jevtest-Token"] == "t0k"
 
-        def __enter__(self):
-            return self
 
-        def __exit__(self, *a):
-            return False
-
-    seen = []
-
-    def urlopen(req, timeout):
-        seen.append((req, timeout))
-        return R()
-
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    assert ios_tools.http_post("http://127.0.0.1:1/x", {"a": 1}, timeout=3, token="t0k") == {"ok": True}
-    req, timeout = seen[0]
-    assert json.loads(req.data) == {"a": 1} and timeout == 3
-    assert req.get_header("X-jevtest-token") == "t0k"  # the agent refuses a request without the run's token
+def test_a_damaged_archive_is_an_error_that_names_it(tmp_path):
+    build = tmp_path / "b.zip"
+    with zipfile.ZipFile(build, "w") as z:
+        z.writestr("A.app/Info.plist", b"x" * 99)
+    damaged = bytearray(build.read_bytes())
+    damaged[40] ^= 0xFF
+    build.write_bytes(damaged)
+    with pytest.raises(DeviceError, match=r"^b\.zip has no readable Info\.plist"):
+        info_plist(build)
+    with pytest.raises(DeviceError, match=r"^b\.zip can't be unpacked"):
+        ios_tools.app_bundle(build, tmp_path / "out")
 
 
 def test_phones_lists_paired_real_iphones_and_whether_each_is_connected(env):
