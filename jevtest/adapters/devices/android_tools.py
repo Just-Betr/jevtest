@@ -16,7 +16,7 @@ from pathlib import Path
 
 from jevtest.domain.failures import DeviceError
 
-from .cache import AgentBuilds, BuildInUse, cache_dir, digest
+from .cache import AgentBuilds, BuildInUse, cache_dir, digest, make_cache_dir
 from .common import Progress, call_agent, run
 
 AGENT_SRC = Path(__file__).resolve().parent / "android_agent"
@@ -203,7 +203,7 @@ def _build_agent(apk: Path, version: str, progress: Progress) -> None:
         with zipfile.ZipFile(t / "base.apk", "a") as z:
             z.write(t / "classes.dex", "classes.dex")
         run([str(bt / "zipalign"), "-f", "4", str(t / "base.apk"), str(t / "aligned.apk")])
-        cache_dir().mkdir(parents=True, exist_ok=True)
+        make_cache_dir()
         keystore = cache_dir() / "jevtest-debug.keystore"
         if not keystore.exists():
             run(

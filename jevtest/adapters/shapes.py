@@ -6,7 +6,10 @@ the checker follows every value from the parser to where it becomes a domain typ
 
 from __future__ import annotations
 
+import errno
 import os
+import stat
+import threading
 from pathlib import Path
 from typing import TypeGuard
 
@@ -33,13 +36,22 @@ def read_user_text(path: Path, error: type[JevtestError], shown: str, fix: str) 
 def replace_text(path: Path, text: str) -> None:
     """Write the file in one step: a run stopped partway leaves it as it was, never half written.
 
+    A file there keeps its access, and a read-only one is refused, as writing into it would be.
+
     Raises:
         OSError: It can't be written.
     """
     final = path.resolve()  # a link stays a link
-    part = final.with_name(f"{final.name}.{os.getpid()}.part")
+    mode = None
+    if final.exists():
+        if not os.access(final, os.W_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(final))
+        mode = stat.S_IMODE(final.stat().st_mode)
+    part = final.with_name(f"{final.name}.{os.getpid()}.{threading.get_ident()}.part")
     try:
         part.write_text(text, encoding="utf-8")
+        if mode is not None:
+            part.chmod(mode)
         part.replace(final)
     except BaseException:
         part.unlink(missing_ok=True)

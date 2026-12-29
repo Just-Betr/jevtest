@@ -34,11 +34,28 @@ def unwritable(error: OSError, doing: str, so: str = "") -> DeviceError:
     )
 
 
+def make_cache_dir() -> Path:
+    """`cache_dir()`, made if missing. The default one is readable by you alone; one you chose keeps its access."""
+    folder = cache_dir()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if "JEVTEST_CACHE" not in os.environ:
+        _yours_alone(folder)  # an older version made it readable by everyone
+    return folder
+
+
+def _yours_alone(folder: Path) -> None:
+    """Take away other users' access to `folder`, if it has any and is yours to change."""
+    with contextlib.suppress(OSError):
+        mode = folder.stat().st_mode
+        if mode & 0o077:
+            folder.chmod(mode & 0o700)
+
+
 def in_use_dir() -> Path:
     """The folder of lock files that mark what runs are using, and of what they must put back on devices."""
-    folder = cache_dir() / "in-use"
-    cache_dir().mkdir(mode=0o700, parents=True, exist_ok=True)  # yours alone: it holds commands the next run sends
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = make_cache_dir() / "in-use"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _yours_alone(folder)  # it holds commands the next run sends
     return folder
 
 

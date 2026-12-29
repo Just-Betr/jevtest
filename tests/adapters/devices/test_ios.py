@@ -42,7 +42,7 @@ def test_starts_agent_on_simulator(env):
     procs = env.procs
     d = IOSDevice("A", Path("Demo.app"), PROGRESS)
     cmd, ready, run_env = procs[0]
-    assert cmd[:2] == ["xcodebuild", "test-without-building"] and cmd[-1] == "id=A"
+    assert cmd[:2] == ["xcodebuild", "test-without-building"] and cmd[4:6] == ["-destination", "id=A"]
     assert ready == "JEVTEST_AGENT_READY"  # returns the moment the agent says so, no polling
     assert run_env["TEST_RUNNER_JEVTEST_PORT"] == "8123"
     assert run_env["TEST_RUNNER_JEVTEST_TOKEN"] == d.token and len(d.token) >= 40  # random, per run
@@ -685,3 +685,13 @@ def test_an_agent_that_stopped_is_started_again_before_the_next_test(drv, env, m
     assert len(started) == 2 and started[-1][2]["TEST_RUNNER_JEVTEST_PORT"] == "8124"
     assert told == ["the iOS agent had stopped: starting it again"]
     assert drv.port == 8124
+
+
+def test_xcodes_results_which_hold_typed_text_go_when_the_device_closes(env):
+    d = IOSDevice("A", Path("Demo.app"), PROGRESS)
+    d.screen()
+    cmd = env[2][0][0]
+    results = Path(cmd[cmd.index("-resultBundlePath") + 1])
+    assert results.parent.is_dir()
+    d.close()
+    assert not results.parent.exists()

@@ -15,6 +15,11 @@ issue.
   folder as you would the app.
 - Nothing else leaves the machine.
 
+## What a run leaves on your computer
+
+Results hold screenshots and full screen text. On iOS, Xcode records typed text: jevtest leaves it out of its log
+and removes Xcode's result bundle when the run ends; a run that is killed leaves that bundle in your temporary folder.
+
 ## How jevtest protects a run
 
 - The API key is sent only to `api.typesafe.ai`: a redirect to another host is refused.

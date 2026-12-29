@@ -17,6 +17,9 @@ for head in ["Content-Length:", "Content-Length: -1", "Content-Length: 999999999
 }
 let good = parse(Data("POST /tree HTTP/1.1\\r\\nX-Jevtest-Token: abc\\r\\nContent-Length: 9\\r\\n\\r\\n{\\"x\\": 1}\\n".utf8))!
 precondition(good.0 == "/tree" && good.1["x"] as? Int == 1 && good.2 == Data("abc".utf8))
+let big = Data(repeating: 32, count: requestLimit)
+let clamped = parse(Data("POST /tap HTTP/1.1\\r\\nContent-Length: \\(requestLimit * 2)\\r\\n\\r\\n".utf8) + big)
+precondition(clamped != nil, "a length over the limit must be cut to it")
 print("ok")
 """
 

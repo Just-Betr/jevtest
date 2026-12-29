@@ -23,3 +23,7 @@ def test_text_from_an_app_cant_control_the_terminal():
 
 def test_printable_leaves_ordinary_text_alone():
     assert printable("▶ a test\n\t✓ 1") == "▶ a test\n\t✓ 1"
+
+
+def test_windows_line_ends_are_line_ends():
+    assert printable("a\r\nb") == "a\nb"

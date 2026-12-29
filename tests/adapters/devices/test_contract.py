@@ -5,7 +5,9 @@ with the demo app built:
     JEVTEST_DEVICE=android JEVTEST_DEVICE_NAME=emulator-5554 pytest tests/adapters/devices/test_contract.py
 """
 
+import contextlib
 import os
+import socket
 import time
 from pathlib import Path
 
@@ -131,3 +133,13 @@ def test_system_permission_prompt_is_on_screen(fresh):
     # Answer it: a prompt left open outlives the app and would be on every screen of the next run.
     fresh.tap(*deny.center)
     until(lambda: not any(e.says("Don't allow") for e in fresh.screen().elements), "the prompt is gone")
+
+
+@pytest.mark.skipif(PLATFORM != "android", reason="the Android agent's server is its own code")
+def test_bad_requests_dont_stop_the_android_agent(fresh):
+    fresh.screen()  # the agent is running
+    for request in (b"A" * (4 << 20), b"GET /quit HTTP/1.1\r\n\r\n", b"\r\n\r\n", b"G"):
+        with socket.create_connection(("127.0.0.1", fresh.port), timeout=20) as s, contextlib.suppress(OSError):
+            s.sendall(request)
+            s.recv(100)
+    find(fresh, "Sign in")

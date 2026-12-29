@@ -142,3 +142,22 @@ def test_a_build_that_cant_be_marked_in_use_says_what_to_do(folder, monkeypatch)
     monkeypatch.setattr(cache, "lock", full)
     with pytest.raises(DeviceError, match=r"^can't mark the agent build as in use in .* \(No space left on device\)"):
         AgentBuilds("ios-agent-").use("aaa")
+
+
+def test_a_cache_an_older_version_made_becomes_yours_alone(tmp_path, monkeypatch):
+    monkeypatch.delenv("JEVTEST_CACHE")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    old = tmp_path / ".cache" / "jevtest"
+    (old / "in-use").mkdir(parents=True)
+    old.chmod(0o755)
+    (old / "in-use").chmod(0o755)
+    in_use_dir()
+    assert old.stat().st_mode & 0o777 == 0o700
+    assert (old / "in-use").stat().st_mode & 0o777 == 0o700
+
+
+def test_a_cache_folder_you_chose_keeps_its_access(folder):
+    folder.chmod(0o755)
+    in_use_dir()
+    assert folder.stat().st_mode & 0o777 == 0o755
+    assert (folder / "in-use").stat().st_mode & 0o777 == 0o700

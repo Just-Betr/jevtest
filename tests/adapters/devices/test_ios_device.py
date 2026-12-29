@@ -82,7 +82,7 @@ def test_agent_on_a_phone_is_reached_through_the_tunnel(tmp_path, phone):
     assert (d.physical, d.team, d.host) == (True, "TEAM1", "[fd00::1]")
     assert d._url("/tree") == "http://[fd00::1]:8123/tree"
     cmd, _, run_env = phone.procs[0]
-    assert cmd[-1] == "id=00008150-X"
+    assert cmd[4:6] == ["-destination", "id=00008150-X"]
     assert run_env["TEST_RUNNER_JEVTEST_LOCAL_ONLY"] == "0"  # reached over the USB tunnel: the token guards it
 
 
@@ -224,7 +224,7 @@ def test_permissions_cannot_be_pregranted_on_a_phone(dev):
 def test_a_phone_that_wasnt_given_its_passcode_for_ui_testing_says_so(tmp_path, phone, monkeypatch):
     """Measured on iOS 27: the phone asked to authenticate UI testing, and the prompt went unanswered."""
 
-    def refuse(cmd, ready, log, timeout, env):
+    def refuse(cmd, ready, log, timeout, env, scrub):
         log.write_text(
             "JevAgentUITests-Runner (13291) encountered an error (The test runner failed to initialize for UI testing. "
             "(Underlying Error: Authentication canceled. Canceled by user.))\n** TEST EXECUTE FAILED **\n"
@@ -239,7 +239,7 @@ def test_a_phone_that_wasnt_given_its_passcode_for_ui_testing_says_so(tmp_path, 
 
 
 def test_a_phone_that_refuses_ui_automation_says_what_to_do(tmp_path, phone, monkeypatch):
-    def refuse(cmd, ready, log, timeout, env):
+    def refuse(cmd, ready, log, timeout, env, scrub):
         log.write_text("Failed to initialize for UI testing: Timed out while enabling automation mode.\n")
         raise DeviceError("xcodebuild exited before it was ready.")
 
@@ -249,7 +249,7 @@ def test_a_phone_that_refuses_ui_automation_says_what_to_do(tmp_path, phone, mon
 
 
 def test_other_agent_start_errors_pass_through(tmp_path, phone, monkeypatch):
-    def fail(cmd, ready, log, timeout, env):
+    def fail(cmd, ready, log, timeout, env, scrub):
         log.write_text("error: something else\n")
         raise DeviceError("xcodebuild exited before it was ready.")
 

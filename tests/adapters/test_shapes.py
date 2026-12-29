@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from jevtest.adapters.shapes import is_json_object, is_list, is_mapping, objects_by_key, replace_text
@@ -29,3 +31,27 @@ def test_a_file_is_replaced_whole_or_not_at_all(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         replace_text(kept, "new")
     assert kept.read_text(encoding="utf-8") == "old é" and sorted(tmp_path.iterdir()) == [kept, link]
+
+
+def test_replacing_a_file_keeps_its_access(tmp_path):
+    f = tmp_path / "a.json"
+    f.write_text("old")
+    f.chmod(0o664)
+    replace_text(f, "new")
+    assert f.read_text() == "new" and f.stat().st_mode & 0o777 == 0o664
+
+
+def test_a_read_only_file_is_not_replaced(tmp_path):
+    f = tmp_path / "a.json"
+    f.write_text("old")
+    f.chmod(0o444)
+    with pytest.raises(PermissionError):
+        replace_text(f, "new")
+    assert f.read_text() == "old" and list(tmp_path.iterdir()) == [f]
+
+
+def test_two_threads_can_replace_one_file(tmp_path):
+    f = tmp_path / "a.json"
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda i: replace_text(f, str(i)), range(400)))
+    assert f.read_text().isdigit() and list(tmp_path.iterdir()) == [f]

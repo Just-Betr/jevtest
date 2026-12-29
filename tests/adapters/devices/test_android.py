@@ -853,3 +853,10 @@ def test_a_refused_drag_says_so(drv, agent):
     agent.replies["/drag"] = "refused"
     with pytest.raises(DeviceError, match=r"^The device refused a drag from \(1, 2\) to \(3, 4\)$"):
         drv._scroll_drag(1, 2, 3, 4)
+
+
+def test_what_was_typed_is_not_in_the_error_when_the_agent_is_lost(drv, agent):
+    agent.replies["/insert"] = OSError("reset")
+    with pytest.raises(DeviceError) as lost:
+        drv.type_text("s\u00e4cret")
+    assert str(lost.value).startswith("Lost the Android agent during /insert (reset)")

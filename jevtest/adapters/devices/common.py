@@ -174,9 +174,17 @@ class Undo:
 
 
 def start_process(
-    cmd: list[str], ready: str, log: Path, timeout: float, env: dict[str, str] | None = None
+    cmd: list[str],
+    ready: str,
+    log: Path,
+    timeout: float,
+    *,
+    env: dict[str, str] | None = None,
+    scrub: Callable[[str], str] | None = None,
 ) -> subprocess.Popen[str]:
-    """Start a long-running helper and return as soon as it prints `ready`. Its output goes to `log`.
+    """Start a long-running helper and return as soon as it prints `ready`; its output goes to `log`.
+
+    Each line goes through `scrub` on its way to the log.
 
     Raises:
         DeviceError: It didn't get ready within `timeout` seconds, or exited first. The message quotes its log.
@@ -201,7 +209,7 @@ def start_process(
     def pump() -> None:
         with output, log.open("w") as f:  # closes the pipe when the helper's output ends
             for line in output:
-                f.write(line)
+                f.write(scrub(line) if scrub else line)
                 f.flush()
                 if ready in line and not state["ready"]:
                     state["ready"] = True

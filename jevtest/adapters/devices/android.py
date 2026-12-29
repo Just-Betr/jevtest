@@ -199,15 +199,16 @@ class AndroidDevice(BaseDevice):
             DeviceError: It didn't answer: something stopped it.
         """
         url = f"http://127.0.0.1:{self.port}{path}"
+        what = path.split("?", 1)[0]  # without the query, which holds what /insert types
         try:
             answer = http_get(url, timeout=AGENT_CALL_TIMEOUT, token=self.token)
         except (OSError, http.client.HTTPException) as e:
             raise DeviceError(
-                f"Lost the Android agent during {path} ({e}): something stopped it, such as another tool using UI "
+                f"Lost the Android agent during {what} ({e}): something stopped it, such as another tool using UI "
                 "Automation (only one can at a time); the next test starts it again"
             ) from None
         if answer.startswith(AGENT_ERROR):
-            raise AgentRefused("Android agent", path.split("?", 1)[0], answer.removeprefix(AGENT_ERROR))
+            raise AgentRefused("Android agent", what, answer.removeprefix(AGENT_ERROR))
         return answer
 
     @override

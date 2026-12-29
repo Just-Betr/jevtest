@@ -210,11 +210,15 @@ class IOSDevice(BaseDevice):
                         str(xctestrun),
                         "-destination",
                         f"id={self.udid}",
+                        # Xcode's results hold everything typed: keep them where close() removes them
+                        "-resultBundlePath",
+                        str(Path(self._tmp.name) / f"agent-{secrets.token_hex(4)}.xcresult"),
                     ],
                     ready="JEVTEST_AGENT_READY",
                     log=self.agent_log,
                     timeout=AGENT_START_TIMEOUT,
                     env=env,
+                    scrub=says.TypedText(),
                 )
             except DeviceError as e:
                 log = self.agent_log.read_text(errors="replace")

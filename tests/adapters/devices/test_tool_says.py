@@ -59,3 +59,14 @@ def test_granted_and_declared_from_dumpsys_package():
 def test_no_app_for_a_url_on_ios():
     assert says.no_app_for_url("(LSApplicationWorkspaceErrorDomain error 115.)")
     assert not says.no_app_for_url("Not a URL")
+
+
+def test_what_xctest_typed_is_taken_out_of_its_output():
+    scrub = says.TypedText()
+    assert scrub("    t =  4.5s Type 'it's ' secret' into Application 'dev.demo'\n") == (
+        "    t =  4.5s Type '\u2026' into Application 'dev.demo'\n"
+    )
+    assert scrub("    t =  5.0s Type 'first\n") == "    t =  5.0s Type '\u2026\n"
+    assert scrub("second secret\n") == ""
+    assert scrub("third' into Application 'dev.demo'\n") == "' into Application 'dev.demo'\n"
+    assert scrub("    t =  6.0s Tap\n") == "    t =  6.0s Tap\n"

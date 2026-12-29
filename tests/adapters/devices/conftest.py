@@ -277,7 +277,7 @@ def env(monkeypatch, tmp_path):
     swap(monkeypatch, "free_port", lambda: 8123)
     monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/xcrun")
 
-    def start_process(cmd, ready, log, timeout, env):
+    def start_process(cmd, ready, log, timeout, env, scrub):
         procs.append((cmd, ready, env))
         agent.token = env["TEST_RUNNER_JEVTEST_TOKEN"]
         return AgentProcess()

@@ -129,3 +129,38 @@ AUTOMATION_NOT_ALLOWED = "enabling automation mode"
 XCODE_TOOL_MISSING = "unable to find utility"
 """What xcrun says for a tool only Xcode has (simctl, devicectl) when the selected developer folder is the Command Line
 Tools (measured: `xcrun: error: unable to find utility "simctl", not a developer tool or in PATH`, exit 72)."""
+
+
+# --- XCUITest -----------------------------------------------------------------------------------------------------
+
+_TYPE = re.compile(r"\bType '")
+_TYPED = re.compile(r"' (?:into|key)\b")
+
+
+class TypedText:
+    """Takes what was typed out of xcodebuild's output, line by line.
+
+    XCTest writes all of it there, passwords too (``Type 'hunter22' into Application …``, measured on Xcode 27), and
+    jevtest keeps that output in a log and quotes its end in errors. Text of several lines spans as many.
+    """
+
+    def __init__(self) -> None:
+        """Start outside any typed text."""
+        self._inside = False
+
+    def __call__(self, line: str) -> str:
+        """The line with any typed text replaced by ``…``; "" for a line that is all typed text."""
+        if self._inside:
+            end = _TYPED.search(line)
+            if not end:
+                return ""
+            self._inside = False
+            return line[end.start() :]
+        start = _TYPE.search(line)
+        if not start:
+            return line
+        ends = list(_TYPED.finditer(line, start.end()))  # the last: the text may hold a quote of its own
+        if ends:
+            return f"{line[: start.end()]}\N{HORIZONTAL ELLIPSIS}{line[ends[-1].start() :]}"
+        self._inside = True
+        return f"{line[: start.end()]}\N{HORIZONTAL ELLIPSIS}\n"

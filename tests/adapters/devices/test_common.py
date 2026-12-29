@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -245,3 +246,15 @@ def test_forgetting_what_was_put_back_says_when_it_cant(monkeypatch):
     monkeypatch.setattr(type(undo.path), "unlink", locked)
     with pytest.raises(DeviceError, match=r"^can't forget what was put back in .* \(Operation not permitted\)"):
         undo.keep_only({})
+
+
+def test_a_helpers_log_is_scrubbed_but_ready_is_still_seen(tmp_path):
+    log = tmp_path / "a.log"
+    proc = start_process(
+        py("print('secret READY')"), ready="READY", log=log, timeout=10, scrub=lambda line: line.replace("secret", "x")
+    )
+    proc.wait()
+    until = time.monotonic() + 10
+    while log.read_text() != "x READY\n" and time.monotonic() < until:
+        pass
+    assert log.read_text() == "x READY\n"

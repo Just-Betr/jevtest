@@ -247,7 +247,7 @@ public class Agent extends Instrumentation {
         }
         for (int i = 1; i <= steps; i++) {
             Thread.sleep(stepMs);
-            touch(ui, down, MotionEvent.ACTION_MOVE, x1 + (x2 - x1) * i / (float) steps, y1 + (y2 - y1) * i / (float) steps);
+            touch(ui, down, MotionEvent.ACTION_MOVE, x1 + ((float) x2 - x1) * i / steps, y1 + ((float) y2 - y1) * i / steps);
         }
         Thread.sleep(holdMs);
         touch(ui, down, MotionEvent.ACTION_UP, x2, y2);
