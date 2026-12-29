@@ -75,3 +75,13 @@ def test_json_report(tmp_path):
         "b": {"yes": 0.7},
     }
     assert call["questions"]["a"]["choose_from"] == {"x": "X"} and call["questions"]["b"]["yes_or_no"] is True
+
+
+def test_junit_stays_readable_whatever_a_tool_or_an_app_says(tmp_path):
+    """One character XML can't hold, such as a tool's colour codes, would make CI refuse the whole file."""
+    odd = "\x1b[31mred\x1b[0m \ud800 \uffff ok é 日本 🎉"
+    failed = TestResult(odd, Status.FAIL, 1.0, start_failure=odd)
+    write_junit(tmp_path / "j.xml", [Suite(odd, RunResult((failed,)), {odd: [odd]})])
+    failure = ET.parse(tmp_path / "j.xml").find("testsuite/testcase/failure")
+    assert failure is not None and failure.attrib["message"].endswith(failure.text or "?")
+    assert failure.text == "\ufffd[31mred\ufffd[0m \ufffd \ufffd ok é 日本 🎉"

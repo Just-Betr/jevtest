@@ -459,6 +459,19 @@ def test_a_key_given_twice_is_an_error_not_dropped(tmp_path, body, message):
         load(write(tmp_path, body), {})
 
 
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("app: a.apk\nx: 2026-99-99\n", r"has a value YAML can't read \(month must be in 1..12.*\): quote it"),
+        ("app: &a [*a]\n", "is nested too deeply, or an alias"),
+        ("app: " + "[" * 5000 + "]" * 5000, "is nested too deeply, or an alias"),
+    ],
+)
+def test_yaml_that_python_cant_hold_is_an_error_not_a_crash(tmp_path, body, message):
+    with pytest.raises(TestFileError, match=message):
+        load(write(tmp_path, body), {})
+
+
 def test_tabs_get_a_hint(tmp_path):
     with pytest.raises(TestFileError, match="Indent with spaces: YAML doesn't allow tabs$"):
         load(write(tmp_path, "app: a.apk\ntests:\n\t- name: T\n"), {})

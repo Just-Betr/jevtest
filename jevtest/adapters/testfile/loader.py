@@ -164,6 +164,8 @@ def read_yaml(path: Path) -> Document:
         raise TestFileError(f"Test file not found: {path}") from None
     try:
         data: object = yaml.load(text, Loader=_UniqueKeys)  # noqa: S506 - a safe loader
+        for _ in _strings(data):  # all the way down: an alias can put a value inside itself
+            pass
     except _GivenTwice as twice:
         fix = (
             f"for several checks of one kind, give a list: {twice.key}: [A, B]"
@@ -176,6 +178,10 @@ def read_yaml(path: Path) -> Document:
         ) from None
     except yaml.YAMLError as e:
         raise TestFileError(f"{path.name} is not valid YAML: {e}{_hint(e, text.splitlines())}") from None
+    except ValueError as e:  # a value YAML reads as a date, such as 2026-99-99
+        raise TestFileError(f"{path.name} has a value YAML can't read ({e}): quote it if it's text") from None
+    except RecursionError:
+        raise TestFileError(f"{path.name} is nested too deeply, or an alias (*name) puts it inside itself") from None
     if not is_mapping(data):
         raise TestFileError(f"{path.name} must be a YAML mapping")
     return data

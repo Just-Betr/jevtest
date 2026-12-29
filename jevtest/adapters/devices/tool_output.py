@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import plistlib
 from collections.abc import Mapping
+from xml.parsers.expat import ExpatError
 
 from jevtest.adapters.shapes import is_json_object, is_list
 from jevtest.domain.failures import DeviceError
@@ -101,6 +102,6 @@ def parse_plist(raw: bytes, what: str) -> Object:
     """
     try:
         parsed: object = plistlib.loads(raw)
-    except plistlib.InvalidFileException:
+    except (ValueError, LookupError, AttributeError, TypeError, ExpatError):  # what plistlib raises for a damaged one
         raise DeviceError(f"{what} can't be read") from None
     return as_object(parsed, what)
