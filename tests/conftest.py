@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from jevtest.adapters.devices._typing import override
+from jevtest.adapters._typing import override
 from jevtest.adapters.devices.common import BaseDevice
 from jevtest.adapters.jev.wire import answer_from_wire, questions_to_wire
 from jevtest.cli.console import ConsoleListener, Printer

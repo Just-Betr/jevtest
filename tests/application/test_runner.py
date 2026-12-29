@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from jevtest.adapters.devices._typing import override
+from jevtest.adapters._typing import override
 from jevtest.adapters.reports.screen_notes import ScreenNotesFiles
 from jevtest.adapters.testfile.steps import parse_step
 from jevtest.application.brain import Brain

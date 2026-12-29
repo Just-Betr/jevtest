@@ -17,12 +17,12 @@ import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
+from jevtest.adapters._typing import override
 from jevtest.domain.failures import DeviceError
 from jevtest.domain.kinds import AppState, Orientation
 from jevtest.domain.screen import Element, Point, Screen
 
 from . import tool_says as says
-from ._typing import override
 from .android_screen import EDITABLE, Focus, focused_field, has_empty_webview, keyboard_up, parse_screen, typing_ready
 from .android_tools import aapt2_path, adb_path, build_agent, bundletool_path, devices, http_get, pick_device
 from .cache import cache_dir

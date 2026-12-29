@@ -3,8 +3,8 @@ import sys
 
 import pytest
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.devices import common
-from jevtest.adapters.devices._typing import override
 from jevtest.adapters.devices.cache import cache_dir, digest
 from jevtest.adapters.devices.common import log_errors, run, run_bytes, start_process, stop_process
 from jevtest.domain.failures import DeviceError

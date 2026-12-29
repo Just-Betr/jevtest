@@ -23,6 +23,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.shapes import is_json_object, is_list
 from jevtest.domain.failures import DeviceError
 from jevtest.domain.kinds import AppState, Orientation
@@ -30,7 +31,6 @@ from jevtest.domain.screen import Element, Point, Screen
 from jevtest.domain.steps import KEYS
 
 from . import tool_says as says
-from ._typing import override
 from .cache import BuildInUse, cache_dir, digest
 from .common import (
     AgentRefused,

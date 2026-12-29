@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from jevtest import __version__
-from jevtest.adapters.devices._typing import override
+from jevtest.adapters._typing import override
 from jevtest.adapters.devices.common import AgentRefused
 from jevtest.adapters.jev.client import JevClient, Reply
 from jevtest.cli import main as cli

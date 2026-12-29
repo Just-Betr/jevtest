@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from jevtest.adapters._typing import override
 from jevtest.adapters.devices import finder
-from jevtest.adapters.devices._typing import override
 from jevtest.adapters.devices.claim import Claims
 from jevtest.domain.failures import DeviceError
 from jevtest.domain.kinds import Platform
