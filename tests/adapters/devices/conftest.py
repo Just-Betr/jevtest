@@ -266,6 +266,7 @@ class IOSEnv(NamedTuple):
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("JEVTEST_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # never the real Xcode folders
     xctestrun = tmp_path / "cache" / f"ios-agent-{digest(ios_tools.AGENT_SRC)}" / "Build/Products/a.xctestrun"
     xctestrun.parent.mkdir(parents=True)
     xctestrun.write_text("")

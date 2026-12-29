@@ -62,6 +62,7 @@ from .ios_tools import (
     orphaned_agents,
     provisioned_devices,
     remove_port_logs,
+    remove_typed_text,
     simctl,
     xcode_team,
 )
@@ -200,6 +201,7 @@ class IOSDevice(BaseDevice):
             xctestrun = self._build_agent(self._agent_build.path)
             builds.drop_older(keep=version)  # about 150 MB each
             remove_port_logs()
+            remove_typed_text(self._progress)
             self._stop_orphaned_agents()
             try:
                 self.agent = start_process(

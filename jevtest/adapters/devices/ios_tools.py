@@ -5,6 +5,7 @@ Everything here runs on the Mac. `ios.IOSDevice` uses it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
@@ -18,11 +19,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from jevtest.adapters.shapes import replace_text
 from jevtest.domain.failures import DeviceError
 
 from . import tool_says as says
 from .cache import AgentBuilds, cache_dir
-from .common import ToolFailed, call_agent, run, run_bytes
+from .common import Progress, ToolFailed, call_agent, run, run_bytes
 from .tool_output import Object, as_list, as_object, as_text, dig, parse_json, parse_plist, text_at, texts
 
 AGENT_SRC = Path(__file__).resolve().parent / "ios_agent"
@@ -286,6 +288,33 @@ def remove_port_logs() -> None:
     for log in cache_dir().glob("ios-agent-*.log"):
         if re.fullmatch(r"ios-agent-\d+\.log", log.name):
             log.unlink(missing_ok=True)
+
+
+UNSCRUBBED = re.compile("Type '(?!\N{HORIZONTAL ELLIPSIS})")
+"""Where an agent log still holds what was typed."""
+
+
+def remove_typed_text(progress: Progress) -> None:
+    """Take typed text, passwords included, out of what jevtest 0.10.2 and older left on this computer.
+
+    Their agent logs hold it, and so do the result bundles Xcode kept in DerivedData for the agent (``JevAgent``,
+    jevtest's own project). Since 0.10.3 neither is written. Remove this in 1.0, when nothing older is left.
+    """
+    cleaned = 0
+    for log in cache_dir().glob("ios-agent-*.log"):
+        scrub = says.TypedText()
+        with contextlib.suppress(OSError):  # not ours to change, or gone meanwhile
+            old = log.read_text(encoding="utf-8", errors="replace")
+            new = "".join(scrub(line) for line in old.splitlines(keepends=True))
+            # a clean log is left alone: it may be one another device's agent is writing now
+            if new != old and UNSCRUBBED.search(old):
+                replace_text(log, new)
+                cleaned += 1
+    for results in Path.home().glob("Library/Developer/Xcode/DerivedData/JevAgent-*/Logs/Test/*.xcresult"):
+        shutil.rmtree(results, ignore_errors=True)
+        cleaned += 1
+    if cleaned:
+        progress(f"removed typed text an older jevtest left in {cleaned} iOS logs and Xcode results")
 
 
 def free_port() -> int:

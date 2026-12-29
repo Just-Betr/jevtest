@@ -7,11 +7,11 @@
 - Text read from an app or a tool can no longer send control codes to your terminal.
 - The iOS agent no longer crashes on a malformed `Content-Length`, which anything able to reach its port could
   send without the token.
-- Both agents now limit a request's size, and the Android agent its time, so one bad request can't stop it. (An
-  app on the device that keeps connecting can still slow a run down.)
+- Both agents now limit a request's size, and the Android agent its time, so one bad request can't stop it. Connections
+  that say nothing no longer hold up a run.
 - iOS: typed text, passwords included, was written in plain text to the agent's log in the cache folder, quoted in
   some errors, and kept in Xcode's result bundles in DerivedData. The log now leaves it out, and the bundles are
-  removed when the run ends. Logs and bundles from earlier versions still hold it: delete them.
+  removed when the run ends. What earlier versions left, jevtest now cleans at the next iOS run.
 - Android: losing the agent while it typed put the text into the error message.
 - A cache folder made by an earlier version is now made readable by you alone too.
 

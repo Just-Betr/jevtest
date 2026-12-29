@@ -6,9 +6,9 @@ printed together, tagged with the device, so output never interleaves.
 
 from __future__ import annotations
 
-import re
 import sys
 import threading
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
@@ -19,13 +19,14 @@ from jevtest.domain.results import CheckResult, RunResult, StepResult, TestResul
 from jevtest.domain.steps import Test
 from jevtest.domain.words import plural
 
-CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-"""Control characters other than tab and newline: a terminal obeys them."""
-
 
 def printable(text: str) -> str:
     """`text` safe to print: what an app or a tool said can't clear the terminal, retitle it or overwrite a line."""
-    return CONTROL.sub("\N{REPLACEMENT CHARACTER}", text.replace("\r\n", "\n"))
+    return "".join(
+        # Cc: the control characters, which a terminal obeys
+        "\N{REPLACEMENT CHARACTER}" if unicodedata.category(c) == "Cc" and c not in "\t\n" else c
+        for c in text.replace("\r\n", "\n")
+    )
 
 
 class Printer:

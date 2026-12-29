@@ -259,3 +259,25 @@ def test_orphaned_agents_are_the_jevtest_agents_no_run_owns_on_that_device():
     )
     assert orphaned_agents(ps, "SIM-A") == [60689]
     assert orphaned_agents("", "SIM-A") == []
+
+
+def test_typed_text_an_older_version_left_behind_is_removed(tmp_path, monkeypatch):
+    monkeypatch.setenv("JEVTEST_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    log = tmp_path / "cache" / "ios-agent-A.log"
+    log.parent.mkdir()
+    log.write_text("    t =  1.0s Type 'hunter22' into Application 'x'\nok\n")
+    clean = tmp_path / "cache" / "ios-agent-B.log"
+    clean.write_text("t = 1.0s Type '\u2026' in")  # already clean, half a line still being written
+    results = tmp_path / "Library/Developer/Xcode/DerivedData/JevAgent-abc/Logs/Test/Test-1.xcresult"
+    (results / "Staging").mkdir(parents=True)
+    other = tmp_path / "Library/Developer/Xcode/DerivedData/MyApp-abc/Logs/Test/Test-1.xcresult"
+    other.mkdir(parents=True)
+    said: list[str] = []
+    ios_tools.remove_typed_text(said.append)
+    assert log.read_text() == "    t =  1.0s Type '\u2026' into Application 'x'\nok\n"
+    assert clean.read_text() == "t = 1.0s Type '\u2026' in"
+    assert not results.exists() and other.exists()
+    assert len(said) == 1
+    ios_tools.remove_typed_text(said.append)
+    assert len(said) == 1  # nothing left: nothing said

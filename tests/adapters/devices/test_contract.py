@@ -143,3 +143,16 @@ def test_bad_requests_dont_stop_the_android_agent(fresh):
             s.sendall(request)
             s.recv(100)
     find(fresh, "Sign in")
+
+
+@pytest.mark.skipif(PLATFORM != "android", reason="the Android agent's server is its own code")
+def test_silent_connections_dont_slow_the_android_agent(fresh):
+    fresh.screen()
+    idle = [socket.create_connection(("127.0.0.1", fresh.port), timeout=20) for _ in range(40)]
+    try:
+        start = time.monotonic()
+        fresh.screen()
+        assert time.monotonic() - start < 2
+    finally:
+        for s in idle:
+            s.close()

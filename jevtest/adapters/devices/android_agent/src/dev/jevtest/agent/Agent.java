@@ -27,12 +27,15 @@ import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.URLDecoder;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +72,10 @@ public class Agent extends Instrumentation {
     /** What every request must carry in X-Jevtest-Token: any app on the device can reach the port. */
     private byte[] token = new byte[0];
     private static final int CLIENT_MS = 5000;
+    /** How many connections may at once not yet have sent the token. */
+    private static final int WAITING = 32;
+    /** Connections that haven't sent the token yet, oldest first. */
+    private final Set<Socket> waiting = new LinkedHashSet<>();
     private static final int REQUEST_LIMIT = 1 << 20;  // bytes: far more than any request jevtest sends
     /** The last toast's text, and when it was shown (uptime milliseconds): a toast isn't in any window the tree
      *  reads, and Android says only that it was shown (one accessibility event), not when it goes. */
@@ -111,39 +118,11 @@ public class Agent extends Instrumentation {
                 toastShownAt = SystemClock.uptimeMillis();
             }
         });
-        try (ServerSocket server = new ServerSocket(port, 8, InetAddress.getByName("127.0.0.1"))) {
+        try (ServerSocket server = new ServerSocket(port, 64, InetAddress.getByName("127.0.0.1"))) {
             Bundle ready = new Bundle();
             ready.putString("ready", "1");
             sendStatus(0, ready);
-            while (true) {
-                try (Socket client = server.accept()) {
-                    client.setSoTimeout(CLIENT_MS);  // one that connects and says nothing must not hold up jevtest
-                    BufferedReader in = head(client.getInputStream());
-                    // Request line: "GET /path?to=R HTTP/1.1"
-                    String[] parts = String.valueOf(in.readLine()).split(" ");
-                    String target = parts.length > 1 ? parts[1] : "";
-                    int q = target.indexOf('?');
-                    String path = q < 0 ? target : target.substring(0, q);
-                    Map<String, String> params = query(q < 0 ? "" : target.substring(q + 1));
-                    if (!allowed(in)) {
-                        reply(client, "error: missing or wrong X-Jevtest-Token");
-                        continue;
-                    }
-                    if (path.equals("/quit")) {
-                        reply(client, "bye");
-                        break;
-                    }
-                    String body;
-                    try {
-                        body = answer(ui, path, params);
-                    } catch (Exception e) {
-                        body = "error: " + e;  // one bad request must not stop the agent: it says why instead
-                    }
-                    reply(client, body);
-                } catch (Exception e) {
-                    // The client went away mid-request: nothing to answer.
-                }
-            }
+            serve(ui, server);
         } catch (Exception e) {
             Bundle result = new Bundle();
             result.putString("error", String.valueOf(e));
@@ -151,6 +130,79 @@ public class Agent extends Instrumentation {
             return;
         }
         finish(0, new Bundle());
+    }
+
+    /** Takes connections until /quit closes the server. Each is read on its own thread, so one that says nothing
+     *  holds up no other; past WAITING of those, the oldest is closed, so they can't use up the agent either. */
+    private void serve(UiAutomation ui, ServerSocket server) throws IOException {
+        while (true) {
+            Socket client;
+            try {
+                client = server.accept();
+            } catch (SocketException e) {
+                if (server.isClosed()) {
+                    return;
+                }
+                throw e;
+            }
+            synchronized (waiting) {
+                if (waiting.size() >= WAITING) {
+                    Iterator<Socket> oldest = waiting.iterator();
+                    close(oldest.next());
+                    oldest.remove();
+                }
+                waiting.add(client);
+            }
+            new Thread(() -> handle(ui, server, client)).start();
+        }
+    }
+
+    private void handle(UiAutomation ui, ServerSocket server, Socket client) {
+        try (Socket open = client) {
+            open.setSoTimeout(CLIENT_MS);
+            BufferedReader in = head(open.getInputStream());
+            // Request line: "GET /path?to=R HTTP/1.1"
+            String[] parts = String.valueOf(in.readLine()).split(" ");
+            String target = parts.length > 1 ? parts[1] : "";
+            int q = target.indexOf('?');
+            String path = q < 0 ? target : target.substring(0, q);
+            boolean allowed = allowed(in);
+            synchronized (waiting) {
+                waiting.remove(client);
+            }
+            if (!allowed) {
+                reply(open, "error: missing or wrong X-Jevtest-Token");
+                return;
+            }
+            synchronized (ui) {  // one request at a time uses UI automation
+                if (path.equals("/quit")) {
+                    reply(open, "bye");
+                    server.close();
+                    return;
+                }
+                String body;
+                try {
+                    body = answer(ui, path, query(q < 0 ? "" : target.substring(q + 1)));
+                } catch (Exception e) {
+                    body = "error: " + e;  // one bad request must not stop the agent: it says why instead
+                }
+                reply(open, body);
+            }
+        } catch (Exception e) {
+            // The client went away mid-request, or was closed as one too many: nothing to answer.
+        } finally {
+            synchronized (waiting) {
+                waiting.remove(client);
+            }
+        }
+    }
+
+    private static void close(Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException e) {
+            // Already gone.
+        }
     }
 
     /** The request up to its blank line, bounded in size and in total time: any app on the device can connect, and

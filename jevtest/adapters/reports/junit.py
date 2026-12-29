@@ -27,7 +27,7 @@ class Suite:
     logs: Mapping[str, Sequence[str]]
 
 
-NOT_IN_XML = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+NOT_IN_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 """What XML can't hold: a tool's terminal colours, an app's odd character. One would make the whole file unreadable."""
 
 
