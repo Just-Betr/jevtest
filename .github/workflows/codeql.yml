@@ -16,14 +16,14 @@ concurrency:
 jobs:
   analyze:
     name: Code scanning (${{ matrix.language }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.language == 'swift' && 'macos-latest' || 'ubuntu-latest' }}
     permissions:
       contents: read
       security-events: write  # upload the findings
     strategy:
       fail-fast: false
       matrix:
-        language: [python, java-kotlin, actions]
+        language: [python, java-kotlin, actions, swift]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -31,10 +31,21 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.language == 'swift' && 'manual' || 'none' }}
           queries: security-extended
           config: |
             paths-ignore:  # not shipped: the tests and the app they drive
               - tests
               - demo_app
+      # Swift can only be scanned while it compiles: build the agent the way jevtest does
+      - if: matrix.language == 'swift'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - if: matrix.language == 'swift'
+        run: |
+          uv run --locked python - <<'PY'
+          import os
+          from pathlib import Path
+          from jevtest.adapters.devices.ios_tools import build_agent_with_xcodebuild
+          build_agent_with_xcodebuild(Path(os.environ["RUNNER_TEMP"]) / "ios-agent", "generic/platform=iOS Simulator")
+          PY
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
