@@ -18,6 +18,7 @@
 ### Fixed
 
 - A lockfile keeps its file access, and a read-only one is refused again.
+- iPhone: with Xcode 27, which can list no team for a signed-in account, the run was refused as not signed in.
 
 ## 0.10.2
 

@@ -206,7 +206,10 @@ def xcode_team(team: str) -> str:
     prefs: Object = parse_plist(raw.encode(), what) if raw.strip() else {}
     accounts = as_object(prefs.get("IDEProvisioningTeamByIdentifier", {}), what)
     ids = sorted({text_at(t, "teamID") for account in accounts.values() for t in as_list(account, what)} - {""})
-    if team not in ids:
+    apple_ids = as_object(prefs.get("DVTDeveloperAccountManagerAppleIDLists", {}), what).values()
+    # Xcode 27 can leave the team list empty for a signed-in account (measured, 27.3): xcodebuild judges then.
+    unlisted = not ids and any(as_list(listed, what) for listed in apple_ids)
+    if team not in ids and not unlisted:
         signed_in = ", ".join(ids) or "none"
         raise DeviceError(
             f"The app is signed by team {team}, which is not signed into Xcode (signed in: "

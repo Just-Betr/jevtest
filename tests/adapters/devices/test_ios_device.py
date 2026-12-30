@@ -56,6 +56,13 @@ def test_the_apps_team_must_be_signed_into_xcode(phone, tmp_path, prefs, message
         IOSDevice("BH", signed_app(tmp_path), PROGRESS)
 
 
+def test_an_account_with_no_teams_listed_is_left_to_xcodebuild(phone, tmp_path):
+    phone[0].rules["defaults export"] = plistlib.dumps(
+        {"IDEProvisioningTeamByIdentifier": {}, "DVTDeveloperAccountManagerAppleIDLists": {"IDE.Prod": [{}]}}
+    ).decode()
+    assert IOSDevice("BH", signed_app(tmp_path), PROGRESS).team == "TEAM1"
+
+
 def test_a_simulator_build_on_a_phone_is_an_error(phone, tmp_path):
     with pytest.raises(DeviceError, match=r"Demo.app is not signed for a real iPhone \(it has no provisioning"):
         IOSDevice("BH", make_app(tmp_path), PROGRESS)
