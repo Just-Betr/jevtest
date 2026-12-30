@@ -46,6 +46,6 @@ jobs:
           import os
           from pathlib import Path
           from jevtest.adapters.devices.ios_tools import build_agent_with_xcodebuild
-          build_agent_with_xcodebuild(Path(os.environ["RUNNER_TEMP"]) / "ios-agent", "generic/platform=iOS Simulator")
+          build_agent_with_xcodebuild(Path(os.environ["RUNNER_TEMP"]) / "ios-agent", "generic/platform=iOS Simulator", [])
           PY
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
